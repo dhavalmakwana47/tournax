@@ -22,6 +22,7 @@ abstract final class ApiConstants {
   static const String logError = '/log-error';
   static const String login = '/login';
   static const String googleAuth = '/auth/google';
+  static const String webHandoff = '/auth/web-handoff';
   static const String logout = '/logout';
   static const String register = '/register';
   static const String verifyEmailOtp = '/verify-email-otp';

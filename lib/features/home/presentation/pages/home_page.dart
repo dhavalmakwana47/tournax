@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/api/api_constants.dart';
+import '../../../../core/api/api_exception.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/routes/app_router.dart';
@@ -113,33 +115,47 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  static final Uri _websiteUri = Uri.parse('https://tournax.in');
+  bool _openingWebsite = false;
+
+  void _showWebsiteError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.error,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   Future<void> _openWebsite() async {
+    if (_openingWebsite) return;
+    setState(() => _openingWebsite = true);
+
     try {
+      final response = await ref
+          .read(apiClientProvider)
+          .post(ApiConstants.webHandoff);
+      final data = response['data'] as Map<String, dynamic>?;
+      final url = data?['url'] as String?;
+      if (url == null || url.isEmpty) {
+        _showWebsiteError('Could not create website sign-in link.');
+        return;
+      }
+
       final launched = await launchUrl(
-        _websiteUri,
+        Uri.parse(url),
         mode: LaunchMode.externalApplication,
       );
-      if (!launched && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open https://tournax.in'),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
+      if (!launched) {
+        _showWebsiteError('Could not open the website in your browser.');
       }
+    } on ApiException catch (e) {
+      _showWebsiteError(e.message);
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open https://tournax.in'),
-            backgroundColor: AppColors.error,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+      _showWebsiteError('Could not open the website.');
+    } finally {
+      if (mounted) setState(() => _openingWebsite = false);
     }
   }
 
@@ -154,7 +170,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           padding: const EdgeInsets.only(right: AppSpacing.md),
           child: Center(
             child: InkWell(
-              onTap: _openWebsite,
+              onTap: _openingWebsite ? null : _openWebsite,
               borderRadius: BorderRadius.circular(20),
               child: Container(
                 padding: const EdgeInsets.symmetric(
@@ -168,16 +184,26 @@ class _HomePageState extends ConsumerState<HomePage> {
                     color: AppColors.primary.withValues(alpha: 0.4),
                   ),
                 ),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.open_in_new_rounded,
-                      size: 14,
-                      color: AppColors.primary,
-                    ),
-                    SizedBox(width: 5),
-                    Text(
+                    if (_openingWebsite)
+                      const SizedBox(
+                        width: 13,
+                        height: 13,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.primary,
+                        ),
+                      )
+                    else
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        size: 14,
+                        color: AppColors.primary,
+                      ),
+                    const SizedBox(width: 5),
+                    const Text(
                       'Website',
                       style: TextStyle(
                         fontSize: 11,
