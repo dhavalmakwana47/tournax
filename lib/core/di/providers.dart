@@ -6,8 +6,10 @@ import '../api/dio_client.dart';
 import '../network/network_info.dart';
 import '../storage/secure_storage_service.dart';
 import '../../features/authentication/data/datasource/auth_remote_datasource.dart';
+import '../../features/authentication/data/datasource/google_sign_in_service.dart';
 import '../../features/authentication/data/repositories/auth_repository_impl.dart';
 import '../../features/authentication/domain/repositories/auth_repository.dart';
+import '../../features/authentication/domain/usecases/google_login_usecase.dart';
 import '../../features/authentication/domain/usecases/login_usecase.dart';
 import '../../features/authentication/domain/usecases/logout_usecase.dart';
 import '../../features/authentication/domain/usecases/register_usecase.dart';
@@ -147,9 +149,14 @@ final authRemoteDatasourceProvider = Provider<AuthRemoteDatasource>(
   (ref) => AuthRemoteDatasourceImpl(ref.read(apiClientProvider)),
 );
 
+final googleSignInServiceProvider = Provider<GoogleSignInService>(
+  (ref) => GoogleSignInServiceImpl(),
+);
+
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepositoryImpl(
     remoteDatasource: ref.read(authRemoteDatasourceProvider),
+    googleSignInService: ref.read(googleSignInServiceProvider),
     storageService: ref.read(secureStorageProvider),
     networkInfo: ref.read(networkInfoProvider),
   ),
@@ -157,6 +164,10 @@ final authRepositoryProvider = Provider<AuthRepository>(
 
 final loginUseCaseProvider = Provider<LoginUseCase>(
   (ref) => LoginUseCase(ref.read(authRepositoryProvider)),
+);
+
+final googleLoginUseCaseProvider = Provider<GoogleLoginUseCase>(
+  (ref) => GoogleLoginUseCase(ref.read(authRepositoryProvider)),
 );
 
 final logoutUseCaseProvider = Provider<LogoutUseCase>(

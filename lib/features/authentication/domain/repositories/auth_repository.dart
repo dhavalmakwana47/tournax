@@ -6,6 +6,9 @@ abstract interface class AuthRepository {
     required String password,
   });
 
+  /// Returns `null` if the user cancels the Google Sign-In dialog.
+  Future<LoginResult?> loginWithGoogle({required String role});
+
   Future<void> logout();
 
   Future<void> register({

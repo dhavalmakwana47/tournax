@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/network/network_info.dart';
 import '../../../../core/storage/secure_storage_service.dart';
@@ -5,20 +6,67 @@ import '../../domain/entities/login_result.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasource/auth_remote_datasource.dart';
+import '../datasource/google_sign_in_service.dart';
 import '../models/login_request_model.dart';
+import '../models/login_response_model.dart';
 import '../models/register_request_model.dart';
 import '../models/verify_otp_request_model.dart';
 
 class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl({
     required this.remoteDatasource,
+    required this.googleSignInService,
     required this.storageService,
     required this.networkInfo,
   });
 
   final AuthRemoteDatasource remoteDatasource;
+  final GoogleSignInService googleSignInService;
   final SecureStorageService storageService;
   final NetworkInfo networkInfo;
+
+  Future<LoginResult> _persistLoginResponse(LoginResponseModel response) async {
+    final token = response.token;
+    if (token == null || token.isEmpty) {
+      throw const ApiException(
+        message: 'Authentication token missing from response.',
+      );
+    }
+
+    final user = response.user;
+    if (user == null) {
+      throw const ApiException(
+        message: 'User details missing from response.',
+      );
+    }
+
+    await Future.wait([
+      storageService.saveToken(token),
+      storageService.saveUser(user.toJson()),
+    ]);
+
+    return LoginResult(
+      token: token,
+      user: UserEntity(
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        username: user.username,
+        role: user.role,
+        avatar: user.avatar,
+        permissions: user.permissions,
+      ),
+    );
+  }
+
+  String? _currentPlatform() {
+    if (kIsWeb) return 'web';
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.android => 'android',
+      TargetPlatform.iOS => 'ios',
+      _ => null,
+    };
+  }
 
   @override
   Future<LoginResult> login({
@@ -33,32 +81,25 @@ class AuthRepositoryImpl implements AuthRepository {
       LoginRequestModel(emailOrUsername: emailOrUsername, password: password),
     );
 
-    final token = response.token;
-    if (token == null || token.isEmpty) {
-      throw const ApiException(message: 'Authentication token missing from response.');
+    return _persistLoginResponse(response);
+  }
+
+  @override
+  Future<LoginResult?> loginWithGoogle({required String role}) async {
+    if (!await networkInfo.isConnected) {
+      throw ApiException.noInternet();
     }
 
-    final userJson = response.user?.toJson() ?? <String, dynamic>{};
+    final idToken = await googleSignInService.getIdToken();
+    if (idToken == null) return null;
 
-    await Future.wait([
-      storageService.saveToken(token),
-      storageService.saveUser(userJson),
-    ]);
-
-    final user = response.user;
-
-    return LoginResult(
-      token: token,
-      user: UserEntity(
-        id: user!.id,
-        name: user.name,
-        email: user.email,
-        username: user.username,
-        role: user.role,
-        avatar: user.avatar,
-        permissions: user.permissions,
-      ),
+    final response = await remoteDatasource.loginWithGoogle(
+      idToken: idToken,
+      role: role,
+      platform: _currentPlatform(),
     );
+
+    return _persistLoginResponse(response);
   }
 
   @override
@@ -66,6 +107,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await remoteDatasource.logout();
     } finally {
+      await googleSignInService.signOut();
       await storageService.clearAll();
     }
   }

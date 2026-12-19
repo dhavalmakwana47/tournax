@@ -42,6 +42,7 @@ class _LoginFormState extends ConsumerState<LoginForm> {
   Widget build(BuildContext context) {
     final state = ref.watch(loginControllerProvider);
     final isLoading = state.status == LoginStatus.loading;
+    final isBusy = state.isBusy;
 
     return Form(
       key: _formKey,
@@ -54,19 +55,23 @@ class _LoginFormState extends ConsumerState<LoginForm> {
             prefixIcon: Icons.person_outline_rounded,
             keyboardType: TextInputType.emailAddress,
             validator: Validators.emailOrUsername,
-            enabled: !isLoading,
+            enabled: !isBusy,
           ),
           const SizedBox(height: AppSpacing.md),
           _PasswordField(
             controller: _passwordController,
             obscure: state.obscurePassword,
             onToggle: ref.read(loginControllerProvider.notifier).togglePasswordVisibility,
-            enabled: !isLoading,
+            enabled: !isBusy,
           ),
           const SizedBox(height: AppSpacing.sm),
-          _RememberMeForgotRow(isLoading: isLoading),
+          _RememberMeForgotRow(isLoading: isBusy),
           const SizedBox(height: AppSpacing.lg),
-          _LoginButton(isLoading: isLoading, onPressed: _submit),
+          _LoginButton(
+            isLoading: isLoading,
+            enabled: !isBusy,
+            onPressed: _submit,
+          ),
         ],
       ),
     );
@@ -186,9 +191,14 @@ class _RememberMeForgotRow extends ConsumerWidget {
 }
 
 class _LoginButton extends StatelessWidget {
-  const _LoginButton({required this.isLoading, required this.onPressed});
+  const _LoginButton({
+    required this.isLoading,
+    required this.enabled,
+    required this.onPressed,
+  });
 
   final bool isLoading;
+  final bool enabled;
   final VoidCallback onPressed;
 
   @override
@@ -196,7 +206,7 @@ class _LoginButton extends StatelessWidget {
     return SizedBox(
       height: 54,
       child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
+        onPressed: enabled ? onPressed : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           disabledBackgroundColor: AppColors.primaryDark,

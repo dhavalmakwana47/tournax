@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../controller/login_controller.dart';
+import '../widgets/google_auth_button.dart';
 import '../widgets/login_form.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -25,9 +26,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   void _listenToState() {
     ref.listenManual(loginControllerProvider, (previous, next) {
-      if (next.status == LoginStatus.success) {
+      if (next.status == LoginStatus.success &&
+          previous?.status != LoginStatus.success) {
         context.go(AppRoutes.home);
-      } else if (next.status == LoginStatus.error && next.errorMessage != null) {
+      } else if (next.status == LoginStatus.error &&
+          next.errorMessage != null &&
+          (previous?.status != LoginStatus.error ||
+              previous?.errorMessage != next.errorMessage)) {
         _showSnackBar(next.errorMessage!);
       }
     });
@@ -47,6 +52,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final loginState = ref.watch(loginControllerProvider);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
@@ -63,6 +70,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   const SizedBox(height: AppSpacing.xxl),
                   const _WelcomeHeader(),
                   const SizedBox(height: AppSpacing.xl),
+                  _GoogleRoleToggle(
+                    selected: loginState.googleRole,
+                    enabled: !loginState.isBusy,
+                    onSelect: ref
+                        .read(loginControllerProvider.notifier)
+                        .setGoogleRole,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
                   LoginForm(
                     onSubmit: (emailOrUsername, password) {
                       ref.read(loginControllerProvider.notifier).login(
@@ -70,6 +85,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                             password: password,
                           );
                     },
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const AuthOrDivider(),
+                  const SizedBox(height: AppSpacing.lg),
+                  GoogleAuthButton(
+                    isLoading: loginState.isGoogleLoading,
+                    enabled: !loginState.isBusy,
+                    onPressed: () => ref
+                        .read(loginControllerProvider.notifier)
+                        .loginWithGoogle(),
                   ),
                   const SizedBox(height: AppSpacing.xl),
                   const _SignUpRow(),
@@ -190,6 +215,96 @@ class _WelcomeHeader extends StatelessWidget {
           style: AppTextStyles.bodyMedium,
         ),
       ],
+    );
+  }
+}
+
+class _GoogleRoleToggle extends StatelessWidget {
+  const _GoogleRoleToggle({
+    required this.selected,
+    required this.enabled,
+    required this.onSelect,
+  });
+
+  final String selected;
+  final bool enabled;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: _RolePill(
+            label: 'Player',
+            icon: Icons.sports_esports_rounded,
+            isSelected: selected == 'player',
+            onTap: enabled ? () => onSelect('player') : null,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: _RolePill(
+            label: 'Organizer',
+            icon: Icons.emoji_events_rounded,
+            isSelected: selected == 'organizer',
+            onTap: enabled ? () => onSelect('organizer') : null,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _RolePill extends StatelessWidget {
+  const _RolePill({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool isSelected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm + 2),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.15)
+              : AppColors.inputFill,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.inputBorder,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? AppColors.primary : AppColors.textSecondary,
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            Text(
+              label,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: isSelected ? AppColors.primary : AppColors.textSecondary,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

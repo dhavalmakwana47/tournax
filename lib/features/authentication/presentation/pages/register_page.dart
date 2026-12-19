@@ -7,6 +7,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
 import '../controller/register_controller.dart';
+import '../widgets/google_auth_button.dart';
 
 class RegisterPage extends ConsumerStatefulWidget {
   const RegisterPage({super.key});
@@ -34,12 +35,14 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   void _listenToState() {
     ref.listenManual(registerControllerProvider, (previous, next) {
       if (next.registerStatus == RegisterStatus.success &&
+          previous?.registerStatus != RegisterStatus.success &&
           next.registeredEmail != null) {
         context.pushNamed(
           AppRoutes.otpVerification,
           extra: next.registeredEmail,
         );
-      } else if (next.registerStatus == RegisterStatus.error) {
+      } else if (next.registerStatus == RegisterStatus.error &&
+          previous?.registerStatus != RegisterStatus.error) {
         setState(() => _fieldErrors = next.fieldErrors);
         WidgetsBinding.instance.addPostFrameCallback(
           (_) => _formKey.currentState?.validate(),
@@ -47,6 +50,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
         if (next.errorMessage != null) {
           _showSnackBar(next.errorMessage!);
         }
+      } else if (next.googleStatus == GoogleAuthStatus.success &&
+          previous?.googleStatus != GoogleAuthStatus.success) {
+        context.go(AppRoutes.home);
+      } else if (next.googleStatus == GoogleAuthStatus.error &&
+          previous?.googleStatus != GoogleAuthStatus.error &&
+          next.errorMessage != null) {
+        _showSnackBar(next.errorMessage!);
       }
     });
   }
@@ -94,6 +104,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(registerControllerProvider);
     final isLoading = state.registerStatus == RegisterStatus.loading;
+    final isGoogleLoading = state.googleStatus == GoogleAuthStatus.loading;
+    final isBusy = state.isBusy;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -117,7 +129,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     onSelect: ref
                         .read(registerControllerProvider.notifier)
                         .setRole,
-                    enabled: !isLoading,
+                    enabled: !isBusy,
                   ),
                   const SizedBox(height: AppSpacing.md),
                   Form(
@@ -130,7 +142,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                           prefixIcon: Icons.badge_outlined,
                           validator: (v) =>
                               _fieldErrors['name'] ?? Validators.name(v),
-                          enabled: !isLoading,
+                          enabled: !isBusy,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         _InputField(
@@ -139,7 +151,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                           prefixIcon: Icons.alternate_email_rounded,
                           validator: (v) =>
                               _fieldErrors['username'] ?? Validators.username(v),
-                          enabled: !isLoading,
+                          enabled: !isBusy,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         _InputField(
@@ -149,7 +161,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                           keyboardType: TextInputType.emailAddress,
                           validator: (v) =>
                               _fieldErrors['email'] ?? Validators.email(v),
-                          enabled: !isLoading,
+                          enabled: !isBusy,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         _PasswordField(
@@ -161,7 +173,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               .toggleObscurePassword,
                           validator: (v) =>
                               _fieldErrors['password'] ?? Validators.password(v),
-                          enabled: !isLoading,
+                          enabled: !isBusy,
                         ),
                         const SizedBox(height: AppSpacing.md),
                         _PasswordField(
@@ -175,13 +187,28 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                               _fieldErrors['password_confirmation'] ??
                               Validators.confirmPassword(
                                   _passwordController.text)(v),
-                          enabled: !isLoading,
+                          enabled: !isBusy,
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
-                  _RegisterButton(isLoading: isLoading, onPressed: _submit),
+                  _RegisterButton(
+                    isLoading: isLoading,
+                    enabled: !isBusy,
+                    onPressed: _submit,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  const AuthOrDivider(),
+                  const SizedBox(height: AppSpacing.lg),
+                  GoogleAuthButton(
+                    isLoading: isGoogleLoading,
+                    enabled: !isBusy,
+                    label: 'Sign up with Google',
+                    onPressed: () => ref
+                        .read(registerControllerProvider.notifier)
+                        .continueWithGoogle(),
+                  ),
                   const SizedBox(height: AppSpacing.xl),
                   _SignInRow(onTap: () => context.goNamed(AppRoutes.login)),
                   const SizedBox(height: AppSpacing.lg),
@@ -371,10 +398,14 @@ class _PasswordField extends StatelessWidget {
 }
 
 class _RegisterButton extends StatelessWidget {
-  const _RegisterButton(
-      {required this.isLoading, required this.onPressed});
+  const _RegisterButton({
+    required this.isLoading,
+    required this.enabled,
+    required this.onPressed,
+  });
 
   final bool isLoading;
+  final bool enabled;
   final VoidCallback onPressed;
 
   @override
@@ -382,7 +413,7 @@ class _RegisterButton extends StatelessWidget {
     return SizedBox(
       height: 54,
       child: ElevatedButton(
-        onPressed: isLoading ? null : onPressed,
+        onPressed: enabled ? onPressed : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           disabledBackgroundColor: AppColors.primaryDark,

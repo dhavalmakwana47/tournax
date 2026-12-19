@@ -1,6 +1,6 @@
 abstract final class ApiConstants {
 //   static const String baseUrl = 'https://tournax.in/api/v1';
-  static const String baseUrl = 'http://127.0.0.1:8000/api/v1';
+  static const String baseUrl = 'http://10.68.217.115:8000/api/v1';
 
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 15);
@@ -10,9 +10,18 @@ abstract final class ApiConstants {
   static const String apiKeyHeader = 'x-api-key';
   static const String apiKey = 'txx_9f4KqP7mN2vX8aL5RwY1JdEc6HsB3ZnU';
 
+  /// Google OAuth Web Client ID used as `serverClientId` for `google_sign_in`.
+  /// Pass via `--dart-define=GOOGLE_SERVER_CLIENT_ID=<your-web-client-id>` or set here.
+  /// Must match `GOOGLE_CLIENT_ID` (or `GOOGLE_ANDROID_CLIENT_ID`) in Laravel `.env`.
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue: '325568293709-mr1fceamocdv9j6p9folccgghvaesnas.apps.googleusercontent.com',
+  );
+
   // Public / Shared Auth & Profile Endpoints
   static const String logError = '/log-error';
   static const String login = '/login';
+  static const String googleAuth = '/auth/google';
   static const String logout = '/logout';
   static const String register = '/register';
   static const String verifyEmailOtp = '/verify-email-otp';

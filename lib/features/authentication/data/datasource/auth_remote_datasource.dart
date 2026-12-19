@@ -12,6 +12,11 @@ import '../models/verify_otp_response_model.dart';
 
 abstract interface class AuthRemoteDatasource {
   Future<LoginResponseModel> login(LoginRequestModel request);
+  Future<LoginResponseModel> loginWithGoogle({
+    required String idToken,
+    required String role,
+    String? platform,
+  });
   Future<void> logout();
   Future<RegisterResponseModel> register(RegisterRequestModel request);
   Future<VerifyOtpResponseModel> verifyEmailOtp(VerifyOtpRequestModel request);
@@ -56,6 +61,41 @@ class AuthRemoteDatasourceImpl implements AuthRemoteDatasource {
     } catch (e, st) {
       appLogger.e('Login parse error', error: e, stackTrace: st);
       throw ApiException(message: 'Failed to parse login response.');
+    }
+  }
+
+  @override
+  Future<LoginResponseModel> loginWithGoogle({
+    required String idToken,
+    required String role,
+    String? platform,
+  }) async {
+    try {
+      final response = await _apiClient.post(
+        ApiConstants.googleAuth,
+        data: {
+          'id_token': idToken,
+          'role': role,
+          if (platform != null) 'platform': platform,
+        },
+      );
+
+      appLogger.d('Google login raw response: $response');
+
+      final model = LoginResponseModel.fromJson(response);
+
+      if (!model.success) {
+        throw ApiException(message: model.message);
+      }
+
+      return model;
+    } on ApiException {
+      rethrow;
+    } catch (e, st) {
+      appLogger.e('Google login parse error', error: e, stackTrace: st);
+      throw const ApiException(
+        message: 'Failed to parse Google login response.',
+      );
     }
   }
 

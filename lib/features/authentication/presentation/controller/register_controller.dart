@@ -4,14 +4,18 @@ import '../../../../core/api/api_exception.dart';
 import '../../../../core/di/providers.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../../core/utils/app_logger.dart';
+import '../../../../core/utils/app_state_reset.dart';
 
 enum RegisterStatus { initial, loading, success, error }
+
+enum GoogleAuthStatus { initial, loading, success, error }
 
 enum OtpStatus { initial, loading, success, error, resending }
 
 class RegisterState extends Equatable {
   const RegisterState({
     this.registerStatus = RegisterStatus.initial,
+    this.googleStatus = GoogleAuthStatus.initial,
     this.otpStatus = OtpStatus.initial,
     this.errorMessage,
     this.fieldErrors = const {},
@@ -22,6 +26,7 @@ class RegisterState extends Equatable {
   });
 
   final RegisterStatus registerStatus;
+  final GoogleAuthStatus googleStatus;
   final OtpStatus otpStatus;
   final String? errorMessage;
   final Map<String, String> fieldErrors;
@@ -30,8 +35,13 @@ class RegisterState extends Equatable {
   final bool obscureConfirm;
   final String selectedRole;
 
+  bool get isBusy =>
+      registerStatus == RegisterStatus.loading ||
+      googleStatus == GoogleAuthStatus.loading;
+
   RegisterState copyWith({
     RegisterStatus? registerStatus,
+    GoogleAuthStatus? googleStatus,
     OtpStatus? otpStatus,
     String? errorMessage,
     Map<String, String>? fieldErrors,
@@ -43,6 +53,7 @@ class RegisterState extends Equatable {
   }) =>
       RegisterState(
         registerStatus: registerStatus ?? this.registerStatus,
+        googleStatus: googleStatus ?? this.googleStatus,
         otpStatus: otpStatus ?? this.otpStatus,
         errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
         fieldErrors: clearError ? const {} : fieldErrors ?? this.fieldErrors,
@@ -55,6 +66,7 @@ class RegisterState extends Equatable {
   @override
   List<Object?> get props => [
         registerStatus,
+        googleStatus,
         otpStatus,
         errorMessage,
         fieldErrors,
@@ -112,6 +124,38 @@ class RegisterController extends Notifier<RegisterState> {
       appLogger.e('Unexpected register error', error: e);
       state = state.copyWith(
         registerStatus: RegisterStatus.error,
+        errorMessage: 'An unexpected error occurred.',
+      );
+    }
+  }
+
+  Future<void> continueWithGoogle() async {
+    state = state.copyWith(
+      googleStatus: GoogleAuthStatus.loading,
+      clearError: true,
+    );
+    try {
+      final result = await ref
+          .read(googleLoginUseCaseProvider)
+          .call(role: state.selectedRole);
+      if (result == null) {
+        state = state.copyWith(googleStatus: GoogleAuthStatus.initial);
+        return;
+      }
+
+      resetUserState(ref);
+      state = state.copyWith(googleStatus: GoogleAuthStatus.success);
+      authNotifier.setToken(result.token);
+    } on ApiException catch (e) {
+      appLogger.e('Google registration failed', error: e);
+      state = state.copyWith(
+        googleStatus: GoogleAuthStatus.error,
+        errorMessage: e.message,
+      );
+    } catch (e) {
+      appLogger.e('Unexpected Google registration error', error: e);
+      state = state.copyWith(
+        googleStatus: GoogleAuthStatus.error,
         errorMessage: 'An unexpected error occurred.',
       );
     }

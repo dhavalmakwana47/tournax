@@ -7,6 +7,7 @@ import '../../../../core/storage/secure_storage_service.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/app_state_reset.dart';
 import '../../domain/entities/user_entity.dart';
+import '../../domain/usecases/google_login_usecase.dart';
 import '../../domain/usecases/login_usecase.dart';
 
 enum LoginStatus { initial, loading, success, error }
@@ -18,6 +19,8 @@ class LoginState extends Equatable {
     this.user,
     this.obscurePassword = true,
     this.rememberMe = false,
+    this.isGoogleLoading = false,
+    this.googleRole = 'player',
   });
 
   final LoginStatus status;
@@ -25,6 +28,10 @@ class LoginState extends Equatable {
   final UserEntity? user;
   final bool obscurePassword;
   final bool rememberMe;
+  final bool isGoogleLoading;
+  final String googleRole;
+
+  bool get isBusy => status == LoginStatus.loading || isGoogleLoading;
 
   LoginState copyWith({
     LoginStatus? status,
@@ -32,6 +39,8 @@ class LoginState extends Equatable {
     UserEntity? user,
     bool? obscurePassword,
     bool? rememberMe,
+    bool? isGoogleLoading,
+    String? googleRole,
     bool clearError = false,
   }) =>
       LoginState(
@@ -40,10 +49,20 @@ class LoginState extends Equatable {
         user: user ?? this.user,
         obscurePassword: obscurePassword ?? this.obscurePassword,
         rememberMe: rememberMe ?? this.rememberMe,
+        isGoogleLoading: isGoogleLoading ?? this.isGoogleLoading,
+        googleRole: googleRole ?? this.googleRole,
       );
 
   @override
-  List<Object?> get props => [status, errorMessage, user, obscurePassword, rememberMe];
+  List<Object?> get props => [
+        status,
+        errorMessage,
+        user,
+        obscurePassword,
+        rememberMe,
+        isGoogleLoading,
+        googleRole,
+      ];
 }
 
 class LoginController extends Notifier<LoginState> {
@@ -54,6 +73,8 @@ class LoginController extends Notifier<LoginState> {
   }
 
   LoginUseCase get _loginUseCase => ref.read(loginUseCaseProvider);
+  GoogleLoginUseCase get _googleLoginUseCase =>
+      ref.read(googleLoginUseCaseProvider);
   SecureStorageService get _storage => ref.read(secureStorageProvider);
 
   Future<void> _loadRememberMe() async {
@@ -66,6 +87,9 @@ class LoginController extends Notifier<LoginState> {
 
   void toggleRememberMe() =>
       state = state.copyWith(rememberMe: !state.rememberMe);
+
+  void setGoogleRole(String role) =>
+      state = state.copyWith(googleRole: role, clearError: true);
 
   Future<void> login({
     required String emailOrUsername,
@@ -96,6 +120,46 @@ class LoginController extends Notifier<LoginState> {
       appLogger.e('Unexpected login error', error: e);
       state = state.copyWith(
         status: LoginStatus.error,
+        errorMessage: 'An unexpected error occurred.',
+      );
+    }
+  }
+
+  Future<void> loginWithGoogle() async {
+    state = state.copyWith(
+      status: LoginStatus.initial,
+      isGoogleLoading: true,
+      clearError: true,
+    );
+
+    try {
+      final result = await _googleLoginUseCase(role: state.googleRole);
+      if (result == null) {
+        state = state.copyWith(isGoogleLoading: false);
+        return;
+      }
+
+      resetUserState(ref);
+
+      state = state.copyWith(
+        status: LoginStatus.success,
+        isGoogleLoading: false,
+        user: result.user,
+      );
+
+      authNotifier.setToken(result.token);
+    } on ApiException catch (e) {
+      appLogger.e('Google login failed', error: e);
+      state = state.copyWith(
+        status: LoginStatus.error,
+        isGoogleLoading: false,
+        errorMessage: e.message,
+      );
+    } catch (e) {
+      appLogger.e('Unexpected Google login error', error: e);
+      state = state.copyWith(
+        status: LoginStatus.error,
+        isGoogleLoading: false,
         errorMessage: 'An unexpected error occurred.',
       );
     }
