@@ -6,6 +6,9 @@ import '../../features/tournament/presentation/controller/player_tournament_cont
 import '../../features/player_dashboard/presentation/controller/player_dashboard_controller.dart';
 import '../../features/player_requests/presentation/controller/participation_request_controller.dart';
 import '../../features/player_squads/presentation/controller/player_squad_controller.dart';
+import '../../features/player_matches/presentation/controller/player_match_controller.dart';
+import '../../features/player_scrims/presentation/controller/player_scrim_controller.dart';
+import '../../features/player_stats/presentation/pages/player_stats_page.dart';
 
 /// Invalidates all user-specific Riverpod providers so that when a new user
 /// logs in (or the current user logs out), no stale data from a previous
@@ -21,6 +24,9 @@ void resetUserState(Ref ref) {
   ref.invalidate(playerDashboardControllerProvider);
   ref.invalidate(participationRequestControllerProvider);
   ref.invalidate(playerSquadControllerProvider);
+  ref.invalidate(playerMatchControllerProvider);
+  ref.invalidate(playerScrimControllerProvider);
+  ref.invalidate(playerStatsProvider);
   // Re-read role from storage so home screen shows correct tab for new user
   ref.invalidate(userRoleProvider);
 }
@@ -33,6 +39,9 @@ void resetUserStateFromWidget(WidgetRef ref) {
   ref.invalidate(playerDashboardControllerProvider);
   ref.invalidate(participationRequestControllerProvider);
   ref.invalidate(playerSquadControllerProvider);
+  ref.invalidate(playerMatchControllerProvider);
+  ref.invalidate(playerScrimControllerProvider);
+  ref.invalidate(playerStatsProvider);
   // Re-read role from storage so home screen shows correct tab for new user
   ref.invalidate(userRoleProvider);
 }

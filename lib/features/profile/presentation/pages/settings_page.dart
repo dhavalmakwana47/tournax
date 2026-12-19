@@ -105,7 +105,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                             iconColor: const Color(0xFF7C3AED),
                             label: 'Change Password',
                             subtitle: 'Update your account password',
-                            onTap: () => context.pushNamed(AppRoutes.forgotPassword),
+                            onTap: () =>
+                                context.pushNamed(AppRoutes.changePassword),
                             trailing: const _ChevronTrailing(),
                           ),
                         ],

@@ -122,6 +122,9 @@ import '../../features/player_requests/domain/usecases/participation_request_use
 import '../../features/player_squads/data/datasource/player_squad_remote_datasource.dart';
 import '../../features/player_squads/data/repositories/player_squad_repository_impl.dart';
 import '../../features/player_squads/domain/repositories/player_squad_repository.dart';
+import '../../features/player_matches/data/datasource/player_match_remote_datasource.dart';
+import '../../features/player_matches/data/repositories/player_match_repository_impl.dart';
+import '../../features/player_matches/domain/repositories/player_match_repository.dart';
 
 // --- Infrastructure ---
 
@@ -671,6 +674,20 @@ final playerSquadRemoteDatasourceProvider =
 final playerSquadRepositoryProvider = Provider<PlayerSquadRepository>(
   (ref) => PlayerSquadRepositoryImpl(
     remoteDatasource: ref.read(playerSquadRemoteDatasourceProvider),
+    networkInfo: ref.read(networkInfoProvider),
+  ),
+);
+
+// --- Player Match Center ---
+
+final playerMatchRemoteDatasourceProvider =
+    Provider<PlayerMatchRemoteDatasource>(
+  (ref) => PlayerMatchRemoteDatasourceImpl(ref.read(apiClientProvider)),
+);
+
+final playerMatchRepositoryProvider = Provider<PlayerMatchRepository>(
+  (ref) => PlayerMatchRepositoryImpl(
+    remoteDatasource: ref.read(playerMatchRemoteDatasourceProvider),
     networkInfo: ref.read(networkInfoProvider),
   ),
 );

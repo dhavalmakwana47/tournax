@@ -27,6 +27,7 @@ abstract final class ApiConstants {
   static const String verifyEmailOtp = '/verify-email-otp';
   static const String resendEmailOtp = '/resend-email-otp';
   static const String profile = '/profile';
+  static const String updatePassword = '/profile/password';
   static const String sendDeleteAccountOtp = '/account/delete/send-otp';
   static const String confirmDeleteAccount = '/account/delete/confirm';
 
@@ -136,4 +137,20 @@ abstract final class ApiConstants {
 
   static const String playerGameProfiles = '/player/game-profiles';
   static const String playerGameProfilesDelete = '/player/game-profiles/delete';
+
+  static const String playerMatches = '/player/matches';
+  static const String playerMatchesShow = '/player/matches/show';
+  static const String playerMatchesSubmissions = '/player/matches/submissions';
+  static const String playerTournamentCheckIn = '/player/tournaments/check-in';
+
+  static const String playerStats = '/player/stats';
+
+  static const String playerScrims = '/player/scrims';
+  static const String playerScrimsSessions = '/player/scrims/sessions';
+  static const String playerScrimsBook = '/player/scrims/book';
+  static const String playerScrimsBookings = '/player/scrims/bookings';
+  static const String playerScrimsBookingsCancel =
+      '/player/scrims/bookings/cancel';
+  static const String playerScrimsStandings = '/player/scrims/standings';
+  static const String playerScrimsRoom = '/player/scrims/room';
 }

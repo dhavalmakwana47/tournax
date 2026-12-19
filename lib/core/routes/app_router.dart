@@ -43,6 +43,11 @@ import '../../features/tournament/presentation/pages/player/player_tournament_de
 import '../../features/player_requests/presentation/pages/tournament_apply_page.dart';
 import '../../features/player_requests/presentation/pages/player_requests_page.dart';
 import '../../features/player_squads/presentation/pages/player_squads_page.dart';
+import '../../features/player_matches/presentation/pages/player_matches_page.dart';
+import '../../features/player_matches/presentation/pages/player_match_detail_page.dart';
+import '../../features/player_stats/presentation/pages/player_stats_page.dart';
+import '../../features/player_scrims/presentation/pages/player_scrims_page.dart';
+import '../../features/profile/presentation/pages/change_password_page.dart';
 import 'route_args.dart';
 
 abstract final class AppRoutes {
@@ -84,6 +89,11 @@ abstract final class AppRoutes {
   static const String playerTournamentApply = '/player/tournaments/apply';
   static const String playerRequests = '/player/requests';
   static const String playerSquads = '/player/squads';
+  static const String playerMatches = '/player/matches';
+  static const String playerMatchDetail = '/player/matches/detail';
+  static const String playerStats = '/player/stats';
+  static const String playerScrims = '/player/scrims';
+  static const String changePassword = '/change-password';
 }
 
 class AuthNotifier extends ChangeNotifier {
@@ -460,6 +470,33 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
           appBar: AppBar(title: const Text('My Squads')),
           body: const PlayerSquadsPage(),
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.playerMatches,
+        name: AppRoutes.playerMatches,
+        builder: (context, state) => const PlayerMatchesPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.playerMatchDetail,
+        name: AppRoutes.playerMatchDetail,
+        builder: (context, state) => PlayerMatchDetailPage(
+          matchId: state.extra as int,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.playerStats,
+        name: AppRoutes.playerStats,
+        builder: (context, state) => const PlayerStatsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.playerScrims,
+        name: AppRoutes.playerScrims,
+        builder: (context, state) => const PlayerScrimsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.changePassword,
+        name: AppRoutes.changePassword,
+        builder: (context, state) => const ChangePasswordPage(),
       ),
     ],
   );

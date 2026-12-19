@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -111,13 +113,126 @@ class _PlayerDashboardPageState extends ConsumerState<PlayerDashboardPage> {
           ),
           const SizedBox(height: AppSpacing.lg),
           DashboardKpiGrid(kpis: dashboard.kpis),
+          const SizedBox(height: AppSpacing.md),
+          InkWell(
+            onTap: () => context.pushNamed(AppRoutes.playerMatches),
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Container(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              decoration: BoxDecoration(
+                color: AppColors.cardBackground,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.sports_esports_rounded,
+                    color: AppColors.primary,
+                  ),
+                  SizedBox(width: AppSpacing.sm + 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Match Center',
+                          style: AppTextStyles.titleMedium,
+                        ),
+                        Text(
+                          'Room ID/Password, check-in, scorecards & proofs',
+                          style: AppTextStyles.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.primary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm + 2),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => context.pushNamed(AppRoutes.playerStats),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.cardBorder),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.insights_rounded,
+                            color: AppColors.accent, size: 20),
+                        SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Career Stats',
+                            style: AppTextStyles.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm + 2),
+              Expanded(
+                child: InkWell(
+                  onTap: () => context.pushNamed(AppRoutes.playerScrims),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  child: Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBackground,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.cardBorder),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.bolt_rounded,
+                            color: AppColors.success, size: 20),
+                        SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Scrims',
+                            style: AppTextStyles.titleMedium,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: AppSpacing.lg),
           if (dashboard.nextMatch != null) ...[
             const DashboardSectionHeader(
               title: 'Next Match',
               icon: Icons.play_circle_outline_rounded,
             ),
-            NextMatchCard(match: dashboard.nextMatch!),
+            GestureDetector(
+              onTap: dashboard.nextMatch!.id != null
+                  ? () => context.pushNamed(
+                        AppRoutes.playerMatchDetail,
+                        extra: dashboard.nextMatch!.id!,
+                      )
+                  : null,
+              child: NextMatchCard(match: dashboard.nextMatch!),
+            ),
             const SizedBox(height: AppSpacing.lg),
           ],
           if (dashboard.isEmpty) ...[
