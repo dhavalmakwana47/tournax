@@ -10,6 +10,8 @@ import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
+import '../../../organizer_dashboard/presentation/pages/organizer_dashboard_page.dart';
+import '../../../organizer_dashboard/presentation/pages/organizer_requests_page.dart';
 import '../../../player_dashboard/presentation/pages/player_dashboard_page.dart';
 import '../../../player_requests/presentation/pages/player_requests_page.dart';
 import '../../../player_squads/presentation/pages/player_squads_page.dart';
@@ -73,9 +75,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     final isOrganizer = _isOrganizer(resolvedRole);
 
     final List<Widget> pages = isOrganizer
-        ? const [
-            TournamentListPage(),
-            ProfilePage(),
+        ? [
+            OrganizerDashboardPage(
+              onViewTournaments: () => setState(() => _currentIndex = 1),
+              onViewRequests: () => setState(() => _currentIndex = 2),
+            ),
+            const TournamentListPage(),
+            const OrganizerRequestsPage(),
+            const ProfilePage(),
           ]
         : [
             PlayerDashboardPage(
@@ -98,7 +105,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         index: safeIndex,
         children: pages,
       ),
-      floatingActionButton: (isOrganizer && safeIndex == 0)
+      floatingActionButton: (isOrganizer && safeIndex == 1)
           ? FloatingActionButton(
               onPressed: () => context.pushNamed(AppRoutes.createTournament),
               backgroundColor: AppColors.primary,
@@ -272,7 +279,15 @@ class _HomePageState extends ConsumerState<HomePage> {
     final items = isOrganizer
         ? const [
             BottomNavigationBarItem(
-              icon: Icon(Icons.emoji_events_rounded),
+              icon: Icon(Icons.dashboard_outlined),
+              activeIcon: Icon(
+                Icons.dashboard_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.emoji_events_outlined),
               activeIcon: Icon(
                 Icons.emoji_events_rounded,
                 color: AppColors.primary,
@@ -280,7 +295,15 @@ class _HomePageState extends ConsumerState<HomePage> {
               label: 'Tournaments',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.person_rounded),
+              icon: Icon(Icons.assignment_outlined),
+              activeIcon: Icon(
+                Icons.assignment_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Requests',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline_rounded),
               activeIcon: Icon(Icons.person_rounded, color: AppColors.primary),
               label: 'Profile',
             ),

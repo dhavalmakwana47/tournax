@@ -81,6 +81,7 @@ class _ScrimBookingSheetBodyState
 
   /// 0 = Preset, 1 = New Squad, 2 = Existing Team
   late int _mode;
+  String? _errorMessage;
 
   List<SquadRoleOptionEntity> get _roles =>
       widget.overview.playerRoles.isNotEmpty
@@ -130,26 +131,39 @@ class _ScrimBookingSheetBodyState
   }
 
   Future<void> _submitPreset(SquadPresetEntity preset) async {
+    setState(() => _errorMessage = null);
     final result = await ref
         .read(playerScrimControllerProvider.notifier)
         .bookPayload({
       'session_id': widget.session.id,
       'preset_id': preset.id,
     });
-    if (mounted) Navigator.of(context).pop(result);
+    if (!mounted) return;
+    if (result.$1) {
+      Navigator.of(context).pop(result);
+    } else {
+      setState(() => _errorMessage = result.$2);
+    }
   }
 
   Future<void> _submitTeam(SquadTeamEntity team) async {
+    setState(() => _errorMessage = null);
     final result = await ref
         .read(playerScrimControllerProvider.notifier)
         .bookPayload({
       'session_id': widget.session.id,
       'team_id': team.id,
     });
-    if (mounted) Navigator.of(context).pop(result);
+    if (!mounted) return;
+    if (result.$1) {
+      Navigator.of(context).pop(result);
+    } else {
+      setState(() => _errorMessage = result.$2);
+    }
   }
 
   Future<void> _submitNewSquad() async {
+    setState(() => _errorMessage = null);
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final result = await ref
@@ -171,7 +185,12 @@ class _ScrimBookingSheetBodyState
           )
           .toList(),
     });
-    if (mounted) Navigator.of(context).pop(result);
+    if (!mounted) return;
+    if (result.$1) {
+      Navigator.of(context).pop(result);
+    } else {
+      setState(() => _errorMessage = result.$2);
+    }
   }
 
   @override
@@ -262,6 +281,42 @@ class _ScrimBookingSheetBodyState
             ),
           ),
           const Divider(color: AppColors.divider, height: 12),
+          if (_errorMessage != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                0,
+                AppSpacing.md,
+                AppSpacing.sm,
+              ),
+              padding: const EdgeInsets.all(AppSpacing.sm + 4),
+              decoration: BoxDecoration(
+                color: AppColors.error.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: AppColors.error.withValues(alpha: 0.4),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.error_outline_rounded,
+                    color: AppColors.error,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      _errorMessage!,
+                      style: AppTextStyles.bodySmall.copyWith(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: switch (_mode) {
               0 => _buildPresetsList(isMutating, bottomPad),

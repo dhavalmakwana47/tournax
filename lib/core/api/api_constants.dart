@@ -1,6 +1,5 @@
 abstract final class ApiConstants {
-//   static const String baseUrl = 'https://tournax.in/api/v1';
-  static const String baseUrl = 'http://10.68.217.115:8000/api/v1';
+  static const String baseUrl = 'https://tournax.in/api/v1';
 
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 15);
@@ -37,6 +36,39 @@ abstract final class ApiConstants {
   static const String resetPassword = '/reset-password';
 
   // Organizer Endpoints
+  static const String organizerDashboard = '/organizer/dashboard';
+  static const String organizerParticipationRequests =
+      '/organizer/participation-requests';
+  static const String organizerParticipationRequestsApprove =
+      '/organizer/participation-requests/approve';
+  static const String organizerParticipationRequestsReject =
+      '/organizer/participation-requests/reject';
+
+  static const String organizerScrimsMeta = '/organizer/scrims/meta';
+  static const String organizerScrims = '/organizer/scrims';
+  static const String organizerScrimsStore = '/organizer/scrims/store';
+  static const String organizerScrimsShow = '/organizer/scrims/show';
+  static const String organizerScrimsUpdate = '/organizer/scrims/update';
+  static const String organizerScrimsActivate = '/organizer/scrims/activate';
+  static const String organizerScrimsPause = '/organizer/scrims/pause';
+  static const String organizerScrimsClose = '/organizer/scrims/close';
+  static const String organizerScrimsGenerateSessions =
+      '/organizer/scrims/generate-sessions';
+  static const String organizerScrimsBookingsApprove =
+      '/organizer/scrims/bookings/approve';
+  static const String organizerScrimsBookingsReject =
+      '/organizer/scrims/bookings/reject';
+  static const String organizerScrimsSessionsLock =
+      '/organizer/scrims/sessions/lock';
+  static const String organizerScrimsSessionsUnlock =
+      '/organizer/scrims/sessions/unlock';
+  static const String organizerScrimsSessionsMatchStore =
+      '/organizer/scrims/sessions/matches/store';
+  static const String organizerScrimsSessionsRegisterTeam =
+      '/organizer/scrims/sessions/register-team';
+  static const String organizerScrimsSessionsPublishRoom =
+      '/organizer/scrims/sessions/publish-room';
+
   static const String tournaments = '/organizer/tournaments';
   static const String tournamentsMeta = '/organizer/tournaments/meta';
   static const String tournamentsShow = '/organizer/tournaments/show';

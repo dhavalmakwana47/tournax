@@ -48,6 +48,8 @@ import '../../features/player_matches/presentation/pages/player_match_detail_pag
 import '../../features/player_stats/presentation/pages/player_stats_page.dart';
 import '../../features/player_scrims/presentation/pages/player_scrims_page.dart';
 import '../../features/profile/presentation/pages/change_password_page.dart';
+import '../../features/organizer_scrims/presentation/pages/organizer_scrims_page.dart';
+import '../../features/organizer_scrims/presentation/pages/organizer_scrim_detail_page.dart';
 import 'route_args.dart';
 
 abstract final class AppRoutes {
@@ -94,6 +96,8 @@ abstract final class AppRoutes {
   static const String playerStats = '/player/stats';
   static const String playerScrims = '/player/scrims';
   static const String changePassword = '/change-password';
+  static const String organizerScrims = '/organizer/scrims';
+  static const String organizerScrimDetail = '/organizer/scrims/detail';
 }
 
 class AuthNotifier extends ChangeNotifier {
@@ -497,6 +501,18 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         path: AppRoutes.changePassword,
         name: AppRoutes.changePassword,
         builder: (context, state) => const ChangePasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.organizerScrims,
+        name: AppRoutes.organizerScrims,
+        builder: (context, state) => const OrganizerScrimsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.organizerScrimDetail,
+        name: AppRoutes.organizerScrimDetail,
+        builder: (context, state) => OrganizerScrimDetailPage(
+          seriesId: state.extra as int,
+        ),
       ),
     ],
   );
