@@ -107,10 +107,20 @@ abstract final class ApiConstants {
   static const String templates = '/templates';
 
   // Player Endpoints
+  static const String playerDashboard = '/player/dashboard';
   static const String playerTournaments = '/player/tournaments';
   static const String playerTournamentsShow = '/player/tournaments/show';
   static const String playerTournamentsJoin = '/player/tournaments/join';
   static const String playerTournamentsLeave = '/player/tournaments/leave';
   static const String playerTournamentsParticipated =
       '/player/tournaments/participated';
+
+  static const String playerParticipationRequests =
+      '/player/participation-requests';
+  static const String playerParticipationRequestsForm =
+      '/player/participation-requests/form';
+  static const String playerParticipationRequestsSubmit =
+      '/player/participation-requests/submit';
+  static const String playerParticipationRequestsLookup =
+      '/player/participation-requests/lookup';
 }

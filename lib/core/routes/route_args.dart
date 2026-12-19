@@ -172,3 +172,12 @@ class LeaderboardGeneratorArgs {
   final List<LeaderboardItemEntity> items;
 }
 
+class TournamentApplyArgs {
+  const TournamentApplyArgs({
+    required this.tournamentId,
+    this.tournamentName,
+  });
+  final int tournamentId;
+  final String? tournamentName;
+}
+

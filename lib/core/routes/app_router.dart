@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
@@ -38,6 +39,9 @@ import '../../features/tournament/presentation/pages/group_team_list_page.dart';
 import '../../features/tournament/presentation/pages/match_team_list_page.dart';
 import '../../features/template_renderer/presentation/pages/slot_list_generator_page.dart';
 import '../../features/template_renderer/presentation/pages/leaderboard_generator_page.dart';
+import '../../features/tournament/presentation/pages/player/player_tournament_detail_page.dart';
+import '../../features/player_requests/presentation/pages/tournament_apply_page.dart';
+import '../../features/player_requests/presentation/pages/player_requests_page.dart';
 import 'route_args.dart';
 
 abstract final class AppRoutes {
@@ -75,6 +79,9 @@ abstract final class AppRoutes {
   static const String matchTeamList = '/tournaments/groups/matches/teams';
   static const String slotListGenerator = '/tournaments/groups/matches/slot-list-generator';
   static const String leaderboardGenerator = '/tournaments/leaderboard-generator';
+  static const String playerTournamentDetail = '/player/tournaments/detail';
+  static const String playerTournamentApply = '/player/tournaments/apply';
+  static const String playerRequests = '/player/requests';
 }
 
 class AuthNotifier extends ChangeNotifier {
@@ -416,6 +423,32 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         name: AppRoutes.editTournament,
         builder: (context, state) => EditTournamentPage(
           tournamentId: (state.extra as EditTournamentArgs).tournamentId,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.playerTournamentDetail,
+        name: AppRoutes.playerTournamentDetail,
+        builder: (context, state) => PlayerTournamentDetailPage(
+          tournament: state.extra as TournamentEntity,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.playerTournamentApply,
+        name: AppRoutes.playerTournamentApply,
+        builder: (context, state) {
+          final args = state.extra as TournamentApplyArgs;
+          return TournamentApplyPage(
+            tournamentId: args.tournamentId,
+            tournamentName: args.tournamentName,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.playerRequests,
+        name: AppRoutes.playerRequests,
+        builder: (context, state) => Scaffold(
+          appBar: AppBar(title: const Text('My Applications')),
+          body: const PlayerRequestsPage(),
         ),
       ),
     ],

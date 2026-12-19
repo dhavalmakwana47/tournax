@@ -185,21 +185,28 @@ class TournamentCard extends StatelessWidget {
     final (stageText, progressPercent) = _stageProgress;
     final (statIcon, statVal, statLabel, statColor) = _fourthStat;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
+    return GestureDetector(
+      onTap: isOrganizer
+          ? null
+          : () => context.pushNamed(
+                AppRoutes.playerTournamentDetail,
+                extra: tournament,
+              ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.cardBorder, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.4),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: IntrinsicHeight(
           child: Row(
@@ -436,6 +443,7 @@ class TournamentCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

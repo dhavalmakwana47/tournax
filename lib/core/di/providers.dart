@@ -111,6 +111,14 @@ import '../../features/tournament/domain/usecases/get_player_tournaments_usecase
 import '../../features/tournament/domain/usecases/get_participated_tournaments_usecase.dart';
 import '../../features/tournament/domain/usecases/join_tournament_usecase.dart';
 import '../../features/tournament/domain/usecases/leave_tournament_usecase.dart';
+import '../../features/player_dashboard/data/datasource/player_dashboard_remote_datasource.dart';
+import '../../features/player_dashboard/data/repositories/player_dashboard_repository_impl.dart';
+import '../../features/player_dashboard/domain/repositories/player_dashboard_repository.dart';
+import '../../features/player_dashboard/domain/usecases/get_player_dashboard_usecase.dart';
+import '../../features/player_requests/data/datasource/participation_request_remote_datasource.dart';
+import '../../features/player_requests/data/repositories/participation_request_repository_impl.dart';
+import '../../features/player_requests/domain/repositories/participation_request_repository.dart';
+import '../../features/player_requests/domain/usecases/participation_request_usecases.dart';
 
 // --- Infrastructure ---
 
@@ -587,4 +595,65 @@ final joinTournamentUseCaseProvider = Provider<JoinTournamentUseCase>(
 
 final leaveTournamentUseCaseProvider = Provider<LeaveTournamentUseCase>(
   (ref) => LeaveTournamentUseCase(ref.read(playerTournamentRepositoryProvider)),
+);
+
+// --- Player Dashboard ---
+
+final playerDashboardRemoteDatasourceProvider =
+    Provider<PlayerDashboardRemoteDatasource>(
+  (ref) => PlayerDashboardRemoteDatasourceImpl(ref.read(apiClientProvider)),
+);
+
+final playerDashboardRepositoryProvider = Provider<PlayerDashboardRepository>(
+  (ref) => PlayerDashboardRepositoryImpl(
+    remoteDatasource: ref.read(playerDashboardRemoteDatasourceProvider),
+    networkInfo: ref.read(networkInfoProvider),
+  ),
+);
+
+final getPlayerDashboardUseCaseProvider = Provider<GetPlayerDashboardUseCase>(
+  (ref) => GetPlayerDashboardUseCase(ref.read(playerDashboardRepositoryProvider)),
+);
+
+// --- Player Participation Requests ---
+
+final participationRequestRemoteDatasourceProvider =
+    Provider<ParticipationRequestRemoteDatasource>(
+  (ref) =>
+      ParticipationRequestRemoteDatasourceImpl(ref.read(apiClientProvider)),
+);
+
+final participationRequestRepositoryProvider =
+    Provider<ParticipationRequestRepository>(
+  (ref) => ParticipationRequestRepositoryImpl(
+    remoteDatasource: ref.read(participationRequestRemoteDatasourceProvider),
+    networkInfo: ref.read(networkInfoProvider),
+  ),
+);
+
+final getParticipationRequestsUseCaseProvider =
+    Provider<GetParticipationRequestsUseCase>(
+  (ref) => GetParticipationRequestsUseCase(
+    ref.read(participationRequestRepositoryProvider),
+  ),
+);
+
+final getRegistrationFormUseCaseProvider = Provider<GetRegistrationFormUseCase>(
+  (ref) => GetRegistrationFormUseCase(
+    ref.read(participationRequestRepositoryProvider),
+  ),
+);
+
+final submitParticipationRequestUseCaseProvider =
+    Provider<SubmitParticipationRequestUseCase>(
+  (ref) => SubmitParticipationRequestUseCase(
+    ref.read(participationRequestRepositoryProvider),
+  ),
+);
+
+final lookupParticipationRequestUseCaseProvider =
+    Provider<LookupParticipationRequestUseCase>(
+  (ref) => LookupParticipationRequestUseCase(
+    ref.read(participationRequestRepositoryProvider),
+  ),
 );

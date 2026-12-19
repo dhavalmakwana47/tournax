@@ -7,6 +7,8 @@ import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
+import '../../../player_dashboard/presentation/pages/player_dashboard_page.dart';
+import '../../../player_requests/presentation/pages/player_requests_page.dart';
 import '../../../profile/presentation/controller/profile_controller.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 import '../../../tournament/presentation/pages/organizer/tournament_list_page.dart';
@@ -66,19 +68,32 @@ class _HomePageState extends ConsumerState<HomePage> {
 
     final isOrganizer = _isOrganizer(resolvedRole);
 
-    final List<Widget> pages = [
-      isOrganizer ? const TournamentListPage() : const PlayerTournamentListPage(),
-      const ProfilePage(),
-    ];
+    final List<Widget> pages = isOrganizer
+        ? const [
+            TournamentListPage(),
+            ProfilePage(),
+          ]
+        : [
+            PlayerDashboardPage(
+              onBrowseTournaments: () => setState(() => _currentIndex = 1),
+            ),
+            const PlayerTournamentListPage(),
+            PlayerRequestsPage(
+              onBrowseTournaments: () => setState(() => _currentIndex = 1),
+            ),
+            const ProfilePage(),
+          ];
+
+    final safeIndex = _currentIndex < pages.length ? _currentIndex : 0;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _buildAppBar(),
       body: IndexedStack(
-        index: _currentIndex < pages.length ? _currentIndex : 0,
+        index: safeIndex,
         children: pages,
       ),
-      floatingActionButton: (isOrganizer && _currentIndex == 0)
+      floatingActionButton: (isOrganizer && safeIndex == 0)
           ? FloatingActionButton(
               onPressed: () => context.pushNamed(AppRoutes.createTournament),
               backgroundColor: AppColors.primary,
@@ -91,7 +106,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               ),
             )
           : null,
-      bottomNavigationBar: _buildBottomNavigationBar(isOrganizer),
+      bottomNavigationBar: _buildBottomNavigationBar(isOrganizer, safeIndex),
     );
   }
 
@@ -151,8 +166,54 @@ class _HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-  Widget _buildBottomNavigationBar(bool isOrganizer) {
-    final firstTabLabel = isOrganizer ? 'Tournaments' : 'My Tournaments';
+  Widget _buildBottomNavigationBar(bool isOrganizer, int safeIndex) {
+    final items = isOrganizer
+        ? const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.emoji_events_rounded),
+              activeIcon: Icon(
+                Icons.emoji_events_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Tournaments',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_rounded),
+              activeIcon: Icon(Icons.person_rounded, color: AppColors.primary),
+              label: 'Profile',
+            ),
+          ]
+        : const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.dashboard_outlined),
+              activeIcon: Icon(
+                Icons.dashboard_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.emoji_events_outlined),
+              activeIcon: Icon(
+                Icons.emoji_events_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Tournaments',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.assignment_outlined),
+              activeIcon: Icon(
+                Icons.assignment_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Requests',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline_rounded),
+              activeIcon: Icon(Icons.person_rounded, color: AppColors.primary),
+              label: 'Profile',
+            ),
+          ];
 
     return Container(
       decoration: const BoxDecoration(
@@ -162,7 +223,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         ),
       ),
       child: BottomNavigationBar(
-        currentIndex: _currentIndex < 2 ? _currentIndex : 0,
+        currentIndex: safeIndex,
         onTap: (index) => setState(() => _currentIndex = index),
         type: BottomNavigationBarType.fixed,
         backgroundColor: AppColors.surface,
@@ -173,20 +234,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
         unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
         elevation: 0,
-        items: [
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.emoji_events_rounded),
-            activeIcon: const Icon(Icons.emoji_events_rounded,
-                color: AppColors.primary),
-            label: firstTabLabel,
-          ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_rounded),
-            activeIcon:
-                Icon(Icons.person_rounded, color: AppColors.primary),
-            label: 'Profile',
-          ),
-        ],
+        items: items,
       ),
     );
   }
