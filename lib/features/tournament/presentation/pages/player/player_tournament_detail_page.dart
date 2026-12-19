@@ -91,13 +91,20 @@ class PlayerTournamentDetailPage extends ConsumerWidget {
           top: Radius.circular(AppRadius.xl),
         ),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.lg,
-          AppSpacing.lg,
-          MediaQuery.viewInsetsOf(ctx).bottom + AppSpacing.lg,
-        ),
+      builder: (ctx) {
+        final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
+        final bottomSafe = MediaQuery.viewPaddingOf(ctx).bottom;
+        final bottomPad =
+            (bottomInset > bottomSafe ? bottomInset : bottomSafe) +
+                AppSpacing.lg;
+
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            bottomPad,
+          ),
         child: Consumer(
           builder: (_, sheetRef, __) {
             final state =
@@ -223,7 +230,8 @@ class PlayerTournamentDetailPage extends ConsumerWidget {
             );
           },
         ),
-      ),
+      );
+      },
     );
   }
 
@@ -242,7 +250,9 @@ class PlayerTournamentDetailPage extends ConsumerWidget {
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      body: bundleAsync.when(
+      body: SafeArea(
+        top: false,
+        child: bundleAsync.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
@@ -517,6 +527,7 @@ class PlayerTournamentDetailPage extends ConsumerWidget {
             ),
           );
         },
+      ),
       ),
     );
   }

@@ -42,6 +42,7 @@ import '../../features/template_renderer/presentation/pages/leaderboard_generato
 import '../../features/tournament/presentation/pages/player/player_tournament_detail_page.dart';
 import '../../features/player_requests/presentation/pages/tournament_apply_page.dart';
 import '../../features/player_requests/presentation/pages/player_requests_page.dart';
+import '../../features/player_squads/presentation/pages/player_squads_page.dart';
 import 'route_args.dart';
 
 abstract final class AppRoutes {
@@ -82,6 +83,7 @@ abstract final class AppRoutes {
   static const String playerTournamentDetail = '/player/tournaments/detail';
   static const String playerTournamentApply = '/player/tournaments/apply';
   static const String playerRequests = '/player/requests';
+  static const String playerSquads = '/player/squads';
 }
 
 class AuthNotifier extends ChangeNotifier {
@@ -449,6 +451,14 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         builder: (context, state) => Scaffold(
           appBar: AppBar(title: const Text('My Applications')),
           body: const PlayerRequestsPage(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.playerSquads,
+        name: AppRoutes.playerSquads,
+        builder: (context, state) => Scaffold(
+          appBar: AppBar(title: const Text('My Squads')),
+          body: const PlayerSquadsPage(),
         ),
       ),
     ],

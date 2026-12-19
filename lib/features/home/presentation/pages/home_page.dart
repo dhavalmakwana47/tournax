@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
 import '../../../player_dashboard/presentation/pages/player_dashboard_page.dart';
 import '../../../player_requests/presentation/pages/player_requests_page.dart';
+import '../../../player_squads/presentation/pages/player_squads_page.dart';
 import '../../../profile/presentation/controller/profile_controller.dart';
 import '../../../profile/presentation/pages/profile_page.dart';
 import '../../../tournament/presentation/pages/organizer/tournament_list_page.dart';
@@ -78,6 +79,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               onBrowseTournaments: () => setState(() => _currentIndex = 1),
             ),
             const PlayerTournamentListPage(),
+            const PlayerSquadsPage(),
             PlayerRequestsPage(
               onBrowseTournaments: () => setState(() => _currentIndex = 1),
             ),
@@ -198,7 +200,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                 Icons.emoji_events_rounded,
                 color: AppColors.primary,
               ),
-              label: 'Tournaments',
+              label: 'Events',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.groups_outlined),
+              activeIcon: Icon(
+                Icons.groups_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Squads',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.assignment_outlined),
@@ -222,19 +232,22 @@ class _HomePageState extends ConsumerState<HomePage> {
           top: BorderSide(color: AppColors.divider, width: 1),
         ),
       ),
-      child: BottomNavigationBar(
-        currentIndex: safeIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textSecondary,
-        selectedFontSize: 11,
-        unselectedFontSize: 11,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
-        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
-        elevation: 0,
-        items: items,
+      child: SafeArea(
+        top: false,
+        child: BottomNavigationBar(
+          currentIndex: safeIndex,
+          onTap: (index) => setState(() => _currentIndex = index),
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: AppColors.surface,
+          selectedItemColor: AppColors.primary,
+          unselectedItemColor: AppColors.textSecondary,
+          selectedFontSize: 11,
+          unselectedFontSize: 11,
+          selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500),
+          elevation: 0,
+          items: items,
+        ),
       ),
     );
   }

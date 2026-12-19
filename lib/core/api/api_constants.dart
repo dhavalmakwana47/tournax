@@ -123,4 +123,17 @@ abstract final class ApiConstants {
       '/player/participation-requests/submit';
   static const String playerParticipationRequestsLookup =
       '/player/participation-requests/lookup';
+
+  static const String playerSquads = '/player/squads';
+  static const String playerSquadsPresets = '/player/squads/presets';
+  static const String playerSquadsPresetsUpdate =
+      '/player/squads/presets/update';
+  static const String playerSquadsPresetsDelete =
+      '/player/squads/presets/delete';
+  static const String playerSquadsClaim = '/player/squads/claim';
+  static const String playerSquadsClaimToken = '/player/squads/claim-token';
+  static const String playerPlayersSearch = '/player/players/search';
+
+  static const String playerGameProfiles = '/player/game-profiles';
+  static const String playerGameProfilesDelete = '/player/game-profiles/delete';
 }

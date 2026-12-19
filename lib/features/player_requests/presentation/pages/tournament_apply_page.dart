@@ -344,7 +344,10 @@ class _TournamentApplyPageState extends ConsumerState<TournamentApplyPage> {
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      body: _buildBody(state, form),
+      body: SafeArea(
+        top: false,
+        child: _buildBody(state, form),
+      ),
     );
   }
 
