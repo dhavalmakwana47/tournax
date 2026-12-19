@@ -77,10 +77,10 @@ class MatchController extends FamilyNotifier<MatchState, int> {
   RemoveMatchTeamUseCase get _removeMatchTeam => ref.read(removeMatchTeamUseCaseProvider);
   UpdateMatchSlotsUseCase get _updateMatchSlots => ref.read(updateMatchSlotsUseCaseProvider);
 
-  Future<void> loadMatches() async {
+  Future<void> loadMatches({String? status}) async {
     state = state.copyWith(status: MatchActionStatus.loading, clearError: true);
     try {
-      final list = await _getMatches(arg);
+      final list = await _getMatches(arg, status: status);
       final sortedList = List<MatchEntity>.from(list)
         ..sort((a, b) => a.matchNumber.compareTo(b.matchNumber));
       state = state.copyWith(status: MatchActionStatus.success, matches: sortedList);

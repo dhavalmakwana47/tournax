@@ -4,7 +4,7 @@ import '../models/match_model.dart';
 import '../models/match_result_model.dart';
 
 abstract interface class MatchRemoteDatasource {
-  Future<List<MatchModel>> getMatches(int groupId);
+  Future<List<MatchModel>> getMatches(int groupId, {String? status});
   Future<MatchModel> createMatch({
     required int groupId,
     required int matchNumber,
@@ -52,8 +52,14 @@ class MatchRemoteDatasourceImpl implements MatchRemoteDatasource {
   final ApiClient _apiClient;
 
   @override
-  Future<List<MatchModel>> getMatches(int groupId) async {
-    final response = await _apiClient.post(ApiConstants.matchesList, data: {'group_id': groupId});
+  Future<List<MatchModel>> getMatches(int groupId, {String? status}) async {
+    final response = await _apiClient.post(
+      ApiConstants.matchesList,
+      data: {
+        'group_id': groupId,
+        if (status != null && status != 'all') 'status': status,
+      },
+    );
     final data = response['data'] as List<dynamic>?;
     if (data == null) return [];
     return data.map((e) => MatchModel.fromJson(e as Map<String, dynamic>)).toList();

@@ -8,6 +8,7 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/app_toast.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/di/providers.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
@@ -35,6 +36,8 @@ class MatchListPage extends ConsumerStatefulWidget {
 }
 
 class _MatchListPageState extends ConsumerState<MatchListPage> {
+  String _selectedStatusFilter = 'all';
+
   @override
   void initState() {
     super.initState();
@@ -43,12 +46,13 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
     });
   }
 
-  void _showMatchDialog({MatchEntity? match}) {
+  void _showMatchDialog({MatchEntity? match, int existingCount = 0}) {
     showDialog(
       context: context,
       builder: (ctx) => _MatchFormDialog(
         groupId: widget.group.id,
         match: match,
+        nextMatchNumber: existingCount + 1,
         onSuccess: () {
           ref.read(matchControllerProvider(widget.group.id).notifier).loadMatches();
         },
@@ -65,7 +69,13 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: AppColors.cardBorder),
         ),
-        title: const Text('Delete Match', style: AppTextStyles.titleMedium),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.error, size: 22),
+            SizedBox(width: 8),
+            Text('Delete Match', style: AppTextStyles.titleMedium),
+          ],
+        ),
         content: Text(
           'Are you sure you want to delete Match ${match.matchNumber} (${match.map ?? 'No map'})?',
           style: AppTextStyles.bodyMedium,
@@ -89,12 +99,7 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
           .read(matchControllerProvider(widget.group.id).notifier)
           .deleteMatch(match.id);
       if (success && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Match deleted successfully'),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        AppToast.showSuccess(context, 'Match #${match.matchNumber} deleted successfully');
       }
     }
   }
@@ -109,6 +114,11 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
         },
       ),
     );
+  }
+
+  void _onStatusFilterSelected(String filter) {
+    setState(() => _selectedStatusFilter = filter);
+    ref.read(matchControllerProvider(widget.group.id).notifier).loadMatches(status: filter);
   }
 
   @override
@@ -130,18 +140,23 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
 
     ref.listen(matchControllerProvider(widget.group.id), (_, next) {
       if (next.errorMessage != null && next.status == MatchActionStatus.error) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.errorMessage!),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        AppToast.showError(context, next.errorMessage!);
       }
     });
 
-    final totalMatches = state.matches.length;
-    final liveMatches = state.matches.where((m) => m.status == 'live').length;
-    final completedMatches = state.matches.where((m) => m.status == 'completed').length;
+    final allMatches = state.matches;
+    final totalMatches = allMatches.length;
+    final liveMatches = allMatches.where((m) => m.status.toLowerCase() == 'live').length;
+    final completedMatches = allMatches.where((m) => m.status.toLowerCase() == 'completed').length;
+    final upcomingMatches = allMatches.where((m) => m.status.toLowerCase() == 'scheduled' || m.status.toLowerCase() == 'upcoming').length;
+
+    final filteredMatches = allMatches.where((m) {
+      final status = m.status.toLowerCase();
+      if (_selectedStatusFilter == 'live') return status == 'live';
+      if (_selectedStatusFilter == 'upcoming') return status == 'scheduled' || status == 'upcoming';
+      if (_selectedStatusFilter == 'completed') return status == 'completed';
+      return true;
+    }).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -176,12 +191,15 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
         ),
       ),
       floatingActionButton: isOrganizer
-          ? FloatingActionButton(
-              onPressed: () => _showMatchDialog(),
+          ? FloatingActionButton.extended(
+              onPressed: () => _showMatchDialog(existingCount: totalMatches),
               backgroundColor: AppColors.primary,
               elevation: 6,
-              shape: const CircleBorder(),
-              child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+              icon: const Icon(Icons.add_rounded, color: Colors.white, size: 24),
+              label: const Text(
+                'Add Match',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+              ),
             )
           : null,
       body: isLoading
@@ -190,7 +208,7 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
               color: AppColors.primary,
               onRefresh: () => ref
                   .read(matchControllerProvider(widget.group.id).notifier)
-                  .loadMatches(),
+                  .loadMatches(status: _selectedStatusFilter),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.lg),
@@ -203,6 +221,43 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
                       totalMatches: totalMatches,
                       liveMatches: liveMatches,
                       completedMatches: completedMatches,
+                      upcomingMatches: upcomingMatches,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+
+                    // Status Filter Tabs Row
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _FilterChip(
+                            label: 'All ($totalMatches)',
+                            isSelected: _selectedStatusFilter == 'all',
+                            onTap: () => _onStatusFilterSelected('all'),
+                          ),
+                          const SizedBox(width: 8),
+                          _FilterChip(
+                            label: 'Live ($liveMatches)',
+                            isSelected: _selectedStatusFilter == 'live',
+                            badgeColor: Colors.amber,
+                            onTap: () => _onStatusFilterSelected('live'),
+                          ),
+                          const SizedBox(width: 8),
+                          _FilterChip(
+                            label: 'Upcoming ($upcomingMatches)',
+                            isSelected: _selectedStatusFilter == 'upcoming',
+                            badgeColor: AppColors.primary,
+                            onTap: () => _onStatusFilterSelected('upcoming'),
+                          ),
+                          const SizedBox(width: 8),
+                          _FilterChip(
+                            label: 'Completed ($completedMatches)',
+                            isSelected: _selectedStatusFilter == 'completed',
+                            badgeColor: AppColors.success,
+                            onTap: () => _onStatusFilterSelected('completed'),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
@@ -210,111 +265,74 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Expanded(
-                          child: Text(
-                            'Scheduled Matches',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
                         Row(
                           children: [
-                            if (isOrganizer && state.matches.isNotEmpty)
-                              InkWell(
-                                onTap: () => context.pushNamed(
-                                  AppRoutes.slotListGenerator,
-                                  extra: SlotListGeneratorArgs(
-                                    tournament: widget.tournament,
-                                    group: widget.group,
-                                    match: state.matches.first,
-                                  ),
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  margin: const EdgeInsets.only(right: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surface,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: AppColors.primary),
-                                  ),
-                                  child: const Row(
-                                    children: [
-                                      Icon(Icons.dashboard_customize_rounded, color: AppColors.primary, size: 14),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Slot List',
-                                        style: TextStyle(
-                                          color: AppColors.primary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                            const Text(
+                              'Fixtures',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '${filteredMatches.length}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                            if (isOrganizer)
-                              InkWell(
-                                onTap: () => _showMatchDialog(),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [AppColors.primary, Color(0xFFFF8C00)],
-                                      begin: Alignment.centerLeft,
-                                      end: Alignment.centerRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColors.primary.withValues(alpha: 0.3),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Row(
-                                    children: [
-                                      Icon(Icons.add_rounded, color: Colors.white, size: 16),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Add Match',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                            ),
                           ],
                         ),
+                        if (isOrganizer && allMatches.isNotEmpty)
+                          ElevatedButton.icon(
+                            onPressed: () => context.pushNamed(
+                              AppRoutes.slotListGenerator,
+                              extra: SlotListGeneratorArgs(
+                                tournament: widget.tournament,
+                                group: widget.group,
+                                match: allMatches.first,
+                              ),
+                            ),
+                            icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 14),
+                            label: const Text(
+                              'Slot Graphic',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.surface,
+                              foregroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                side: const BorderSide(color: AppColors.primary),
+                              ),
+                              elevation: 0,
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: AppSpacing.md),
 
-                    if (state.matches.isEmpty)
-                      _buildEmptyState(isOrganizer)
+                    if (filteredMatches.isEmpty)
+                      _buildEmptyState(isOrganizer, totalMatches)
                     else
                       ListView.separated(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: state.matches.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+                        itemCount: filteredMatches.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
                         itemBuilder: (context, idx) {
-                          final match = state.matches[idx];
+                          final match = filteredMatches[idx];
                           return _MatchCard(
                             match: match,
                             tournament: widget.tournament,
@@ -334,6 +352,7 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
                           );
                         },
                       ),
+                    const SizedBox(height: 80), // Padding for FloatingActionButton
                   ],
                 ),
               ),
@@ -341,7 +360,8 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
     );
   }
 
-  Widget _buildEmptyState(bool isOrganizer) {
+  Widget _buildEmptyState(bool isOrganizer, int totalCount) {
+    final isFiltered = _selectedStatusFilter != 'all' && totalCount > 0;
     return Container(
       padding: const EdgeInsets.all(32),
       width: double.infinity,
@@ -353,44 +373,120 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
-            Icons.sports_esports_outlined,
-            size: 56,
-            color: AppColors.primary,
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: AppColors.primary.withValues(alpha: 0.1),
+            ),
+            child: const Icon(
+              Icons.sports_esports_outlined,
+              size: 48,
+              color: AppColors.primary,
+            ),
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'No Matches Scheduled',
-            style: TextStyle(
+          const SizedBox(height: 16),
+          Text(
+            isFiltered ? 'No ${_selectedStatusFilter.toUpperCase()} Matches' : 'No Matches Scheduled',
+            style: const TextStyle(
               color: AppColors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
-            isOrganizer
-                ? 'Tap "+ Add Match" to create match fixtures for this group.'
-                : 'Matches will appear here once the organizer schedules them.',
+            isFiltered
+                ? 'Try selecting "All" or a different filter category.'
+                : (isOrganizer
+                    ? 'Tap "+ Add Match" to create match fixtures for this group.'
+                    : 'Matches will appear here once the organizer schedules them.'),
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
             ),
           ),
-          if (isOrganizer) ...[
-            const SizedBox(height: 16),
+          if (isOrganizer && !isFiltered) ...[
+            const SizedBox(height: 20),
             ElevatedButton.icon(
-              onPressed: () => _showMatchDialog(),
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add First Match'),
+              onPressed: () => _showMatchDialog(existingCount: totalCount),
+              icon: const Icon(Icons.add_rounded, size: 18, color: Colors.white),
+              label: const Text('Add First Match', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip({
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+    this.badgeColor,
+  });
+
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final Color? badgeColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? AppColors.primary : AppColors.cardBorder,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.3),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (badgeColor != null && !isSelected) ...[
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: badgeColor,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? Colors.white : AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -402,24 +498,33 @@ class _QuickStatsOverview extends StatelessWidget {
     required this.totalMatches,
     required this.liveMatches,
     required this.completedMatches,
+    required this.upcomingMatches,
   });
 
   final String groupName;
   final int totalMatches;
   final int liveMatches;
   final int completedMatches;
+  final int upcomingMatches;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        gradient: LinearGradient(
+          colors: [
+            AppColors.cardBackground,
+            AppColors.surface,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.cardBorder, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
+            color: Colors.black.withValues(alpha: 0.25),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -432,21 +537,29 @@ class _QuickStatsOverview extends StatelessWidget {
             icon: Icons.sports_esports_rounded,
             iconBg: const Color(0xFF6C5CE7),
             value: '$totalMatches',
-            label: 'Total Matches',
+            label: 'Total',
           ),
-          Container(width: 1, height: 36, color: AppColors.divider),
+          Container(width: 1, height: 32, color: AppColors.divider),
           _StatItem(
             icon: Icons.sensors_rounded,
             iconBg: Colors.amber,
             value: '$liveMatches',
             label: 'Live',
+            isPulsing: liveMatches > 0,
           ),
-          Container(width: 1, height: 36, color: AppColors.divider),
+          Container(width: 1, height: 32, color: AppColors.divider),
+          _StatItem(
+            icon: Icons.schedule_rounded,
+            iconBg: AppColors.primary,
+            value: '$upcomingMatches',
+            label: 'Upcoming',
+          ),
+          Container(width: 1, height: 32, color: AppColors.divider),
           _StatItem(
             icon: Icons.check_circle_outline_rounded,
             iconBg: AppColors.success,
             value: '$completedMatches',
-            label: 'Completed',
+            label: 'Done',
           ),
         ],
       ),
@@ -460,26 +573,46 @@ class _StatItem extends StatelessWidget {
     required this.iconBg,
     required this.value,
     required this.label,
+    this.isPulsing = false,
   });
 
   final IconData icon;
   final Color iconBg;
   final String value;
   final String label;
+  final bool isPulsing;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: iconBg.withValues(alpha: 0.15),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, color: iconBg, size: 16),
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: iconBg.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: iconBg, size: 16),
+            ),
+            if (isPulsing)
+              Positioned(
+                right: -1,
+                top: -1,
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Colors.amber,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+          ],
         ),
         const SizedBox(height: 6),
         Text(
@@ -537,7 +670,7 @@ class _MatchCard extends StatelessWidget {
     };
 
     final formattedDate = match.scheduledAt != null
-        ? DateFormat('yyyy-MM-dd HH:mm').format(DateTime.parse(match.scheduledAt!).toLocal())
+        ? DateFormat('MMM d, yyyy • HH:mm').format(DateTime.parse(match.scheduledAt!).toLocal())
         : 'Not scheduled';
 
     return Container(
@@ -561,7 +694,7 @@ class _MatchCard extends StatelessWidget {
               left: 0,
               top: 0,
               bottom: 0,
-              width: 4,
+              width: 5,
               child: Container(color: statusColor),
             ),
             Padding(
@@ -569,18 +702,18 @@ class _MatchCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Header Row: Match Number + Map / Scheduled + Status + Popup Menu
+                  // Header Row: Match Number Badge + Details + Status + Popup Menu
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Container(
-                        width: 34,
-                        height: 34,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: statusColor.withValues(alpha: 0.12),
+                          color: statusColor.withValues(alpha: 0.15),
                           border: Border.all(
-                            color: statusColor.withValues(alpha: 0.8),
+                            color: statusColor,
                             width: 1.5,
                           ),
                         ),
@@ -590,7 +723,7 @@ class _MatchCard extends StatelessWidget {
                             style: TextStyle(
                               color: statusColor,
                               fontSize: 13,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
@@ -605,47 +738,55 @@ class _MatchCard extends StatelessWidget {
                               match.name ?? 'Match ${match.matchNumber}',
                               style: const TextStyle(
                                 color: AppColors.textPrimary,
-                                fontSize: 15,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w800,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 3),
-                            Row(
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                const Icon(
-                                  Icons.map_outlined,
-                                  size: 12,
-                                  color: AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  match.map ?? 'TBD Map',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                const Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: 12,
-                                  color: AppColors.textSecondary,
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    formattedDate,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.map_outlined,
+                                      size: 12,
+                                      color: AppColors.primary,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      match.map ?? 'TBD Map',
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.schedule_rounded,
+                                      size: 12,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      formattedDate,
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -665,7 +806,7 @@ class _MatchCard extends StatelessWidget {
                               color: statusColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                color: statusColor.withValues(alpha: 0.3),
+                                color: statusColor.withValues(alpha: 0.4),
                               ),
                             ),
                             child: Text(
@@ -673,7 +814,7 @@ class _MatchCard extends StatelessWidget {
                               style: TextStyle(
                                 color: statusColor,
                                 fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -836,7 +977,7 @@ class _MatchCard extends StatelessWidget {
                   const Divider(color: AppColors.divider, height: 1),
                   const SizedBox(height: 10),
 
-                  // Action Row: Teams (X), Scores / Results, Slot Poster
+                  // Action Row: Teams (X), Scores / Results
                   Row(
                     children: [
                       if (isOrganizer) ...[
@@ -1010,11 +1151,13 @@ class _MatchFormDialog extends ConsumerStatefulWidget {
   const _MatchFormDialog({
     required this.groupId,
     this.match,
+    this.nextMatchNumber = 1,
     required this.onSuccess,
   });
 
   final int groupId;
   final MatchEntity? match;
+  final int nextMatchNumber;
   final VoidCallback onSuccess;
 
   @override
@@ -1041,8 +1184,10 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
       _status = widget.match!.status;
       if (widget.match!.scheduledAt != null) {
         _scheduledDateTime = DateTime.parse(widget.match!.scheduledAt!).toLocal();
-        _scheduledAtCtrl.text = DateFormat('yyyy-MM-dd HH:mm').format(_scheduledDateTime!);
+        _scheduledAtCtrl.text = DateFormat('MMM d, yyyy • HH:mm').format(_scheduledDateTime!);
       }
+    } else {
+      _numberCtrl.text = widget.nextMatchNumber.toString();
     }
   }
 
@@ -1096,7 +1241,7 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
 
     setState(() {
       _scheduledDateTime = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-      _scheduledAtCtrl.text = DateFormat('yyyy-MM-dd HH:mm').format(_scheduledDateTime!);
+      _scheduledAtCtrl.text = DateFormat('MMM d, yyyy • HH:mm').format(_scheduledDateTime!);
     });
   }
 
@@ -1135,6 +1280,10 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
     if (success && mounted) {
       widget.onSuccess();
       Navigator.of(context).pop();
+      AppToast.showSuccess(
+        context,
+        widget.match != null ? 'Match updated successfully!' : 'Match #$number created successfully!',
+      );
     }
   }
 
@@ -1147,10 +1296,20 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         side: const BorderSide(color: AppColors.cardBorder),
       ),
-      title: Text(widget.match != null ? 'Edit Match' : 'Add Match', style: AppTextStyles.titleMedium),
+      title: Row(
+        children: [
+          Icon(
+            widget.match != null ? Icons.edit_note_rounded : Icons.add_circle_outline_rounded,
+            color: AppColors.primary,
+            size: 24,
+          ),
+          const SizedBox(width: 10),
+          Text(widget.match != null ? 'Edit Match' : 'Create Match', style: AppTextStyles.titleMedium),
+        ],
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,
@@ -1160,23 +1319,34 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
             children: [
               TextFormField(
                 controller: _numberCtrl,
-                style: const TextStyle(color: AppColors.textPrimary),
+                style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: _inputDecoration('Match Number').copyWith(errorText: errors['match_number']),
+                decoration: _inputDecoration('Match Number').copyWith(
+                  errorText: errors['match_number'],
+                  prefixIcon: const Icon(Icons.pin_rounded, color: AppColors.primary, size: 20),
+                ),
                 validator: (v) => Validators.required(v),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
                 controller: _nameCtrl,
                 style: const TextStyle(color: AppColors.textPrimary),
-                decoration: _inputDecoration('Match Name (optional)').copyWith(errorText: errors['name']),
+                decoration: _inputDecoration('Match Name (optional)').copyWith(
+                  errorText: errors['name'],
+                  prefixIcon: const Icon(Icons.label_outline_rounded, color: AppColors.primary, size: 20),
+                  hintText: 'e.g. Match 1 - Erangel',
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
                 controller: _mapCtrl,
                 style: const TextStyle(color: AppColors.textPrimary),
-                decoration: _inputDecoration('Map (e.g. Erangel, Miramar)').copyWith(errorText: errors['map']),
+                decoration: _inputDecoration('Map Name (optional)').copyWith(
+                  errorText: errors['map'],
+                  prefixIcon: const Icon(Icons.map_outlined, color: AppColors.primary, size: 20),
+                  hintText: 'e.g. Erangel, Miramar, Sanhok',
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               TextFormField(
@@ -1184,9 +1354,11 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
                 style: const TextStyle(color: AppColors.textPrimary),
                 readOnly: true,
                 onTap: _selectDateTime,
-                decoration: _inputDecoration('Scheduled At (optional)').copyWith(
+                decoration: _inputDecoration('Scheduled Date & Time (optional)').copyWith(
                   errorText: errors['scheduled_at'],
-                  suffixIcon: const Icon(Icons.calendar_month_outlined, color: AppColors.textSecondary),
+                  prefixIcon: const Icon(Icons.calendar_today_rounded, color: AppColors.primary, size: 20),
+                  suffixIcon: const Icon(Icons.access_time_rounded, color: AppColors.textSecondary, size: 18),
+                  hintText: 'Tap to select schedule',
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
@@ -1194,7 +1366,9 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
                 value: _status,
                 style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
                 dropdownColor: AppColors.surface,
-                decoration: _inputDecoration('Status'),
+                decoration: _inputDecoration('Match Status').copyWith(
+                  prefixIcon: const Icon(Icons.flag_outlined, color: AppColors.primary, size: 20),
+                ),
                 items: const [
                   DropdownMenuItem(value: 'scheduled', child: Text('Scheduled')),
                   DropdownMenuItem(value: 'live', child: Text('Live')),
@@ -1216,16 +1390,20 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
           onPressed: isSaving ? null : () => Navigator.of(context).pop(),
           child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
         ),
-        FilledButton(
+        FilledButton.icon(
           onPressed: isSaving ? null : _submit,
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
-          child: isSaving
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          icon: isSaving ? const SizedBox.shrink() : const Icon(Icons.check_rounded, size: 18),
+          label: isSaving
               ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.textPrimary),
+                  height: 18,
+                  width: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                 )
-              : const Text('Save'),
+              : Text(widget.match != null ? 'Update' : 'Create'),
         ),
       ],
     );
@@ -1233,13 +1411,21 @@ class _MatchFormDialogState extends ConsumerState<_MatchFormDialog> {
 
   InputDecoration _inputDecoration(String label) => InputDecoration(
         labelText: label,
-        labelStyle: AppTextStyles.bodyMedium,
+        labelStyle: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
         filled: true,
         fillColor: AppColors.inputFill,
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
           borderSide: const BorderSide(color: AppColors.inputBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: const BorderSide(color: AppColors.inputBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       );
 }

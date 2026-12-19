@@ -2,7 +2,7 @@ import '../entities/match_entity.dart';
 import '../entities/match_result_entity.dart';
 
 abstract interface class MatchRepository {
-  Future<List<MatchEntity>> getMatches(int groupId);
+  Future<List<MatchEntity>> getMatches(int groupId, {String? status});
   Future<MatchEntity> createMatch({
     required int groupId,
     required int matchNumber,

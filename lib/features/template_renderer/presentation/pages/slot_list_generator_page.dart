@@ -40,10 +40,12 @@ class _SlotListGeneratorPageState extends ConsumerState<SlotListGeneratorPage> {
   bool _isDownloading = false;
   bool _isSharing = false;
   bool _isEditorExpanded = false;
+  bool _isZoomed = false;
 
   @override
   void initState() {
     super.initState();
+    _transformationController.addListener(_onTransformationChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(slotListGeneratorControllerProvider.notifier).init(
@@ -56,8 +58,26 @@ class _SlotListGeneratorPageState extends ConsumerState<SlotListGeneratorPage> {
 
   @override
   void dispose() {
+    _transformationController.removeListener(_onTransformationChanged);
     _transformationController.dispose();
     super.dispose();
+  }
+
+  void _onTransformationChanged() {
+    final scale = _transformationController.value.getMaxScaleOnAxis();
+    final isZoomed = scale > 1.05;
+    if (isZoomed != _isZoomed) {
+      setState(() {
+        _isZoomed = isZoomed;
+      });
+    }
+  }
+
+  void _resetZoom() {
+    _transformationController.value = Matrix4.identity();
+    if (_isZoomed) {
+      setState(() => _isZoomed = false);
+    }
   }
 
   Future<void> _handleDownload(
@@ -908,20 +928,26 @@ class _SlotListGeneratorPageState extends ConsumerState<SlotListGeneratorPage> {
                   children: [
                     GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onHorizontalDragEnd: (details) {
-                        if (details.primaryVelocity != null) {
-                          if (details.primaryVelocity! < -150) {
-                            notifier.selectNextTemplate();
-                          } else if (details.primaryVelocity! > 150) {
-                            notifier.selectPreviousTemplate();
-                          }
-                        }
-                      },
+                      onHorizontalDragEnd: _isZoomed
+                          ? null
+                          : (details) {
+                              if (details.primaryVelocity != null) {
+                                if (details.primaryVelocity! < -180) {
+                                  notifier.selectNextTemplate();
+                                  _resetZoom();
+                                } else if (details.primaryVelocity! > 180) {
+                                  notifier.selectPreviousTemplate();
+                                  _resetZoom();
+                                }
+                              }
+                            },
                       child: InteractiveViewer(
                         transformationController: _transformationController,
-                        minScale: 0.5,
+                        minScale: 0.8,
                         maxScale: 4.0,
-                        boundaryMargin: const EdgeInsets.all(40),
+                        panEnabled: true,
+                        scaleEnabled: true,
+                        boundaryMargin: const EdgeInsets.all(80),
                         clipBehavior: Clip.none,
                         child: Center(
                           child: Container(

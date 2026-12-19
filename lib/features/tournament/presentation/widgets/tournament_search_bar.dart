@@ -102,6 +102,11 @@ class _TournamentSearchBarState extends State<TournamentSearchBar> {
                   color: AppColors.textSecondary.withValues(alpha: 0.6),
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 8),
               ),
@@ -129,9 +134,6 @@ class _TournamentSearchBarState extends State<TournamentSearchBar> {
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: AppColors.inputBorder.withValues(alpha: 0.6),
-                  ),
                 ),
                 child: const Icon(
                   Icons.tune_rounded,
@@ -140,7 +142,7 @@ class _TournamentSearchBarState extends State<TournamentSearchBar> {
                 ),
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
           ],
           // Dedicated Search Action Button
           ElevatedButton(

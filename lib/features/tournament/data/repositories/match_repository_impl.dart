@@ -15,8 +15,8 @@ class MatchRepositoryImpl implements MatchRepository {
   final NetworkInfo networkInfo;
 
   @override
-  Future<List<MatchEntity>> getMatches(int groupId) async {
-    final list = await remoteDatasource.getMatches(groupId);
+  Future<List<MatchEntity>> getMatches(int groupId, {String? status}) async {
+    final list = await remoteDatasource.getMatches(groupId, status: status);
     return list.map((e) => e.toEntity()).toList();
   }
 
