@@ -23,22 +23,28 @@ class ScrimSeriesEntity extends Equatable {
   const ScrimSeriesEntity({
     required this.id,
     required this.name,
+    this.description,
     this.mode,
     this.gameName,
     this.daysOfWeek = const [],
     this.matchesPerSession = 0,
     this.maxTeamsPerSlot = 0,
+    this.maxPlayersPerTeam = 4,
+    this.openSessionsCount = 0,
     this.autoConfirm = false,
     this.slots = const [],
   });
 
   final int id;
   final String name;
+  final String? description;
   final String? mode;
   final String? gameName;
   final List<String> daysOfWeek;
   final int matchesPerSession;
   final int maxTeamsPerSlot;
+  final int maxPlayersPerTeam;
+  final int openSessionsCount;
   final bool autoConfirm;
   final List<ScrimSlotTemplateEntity> slots;
 
@@ -46,14 +52,56 @@ class ScrimSeriesEntity extends Equatable {
   List<Object?> get props => [
         id,
         name,
+        description,
         mode,
         gameName,
         daysOfWeek,
         matchesPerSession,
         maxTeamsPerSlot,
+        maxPlayersPerTeam,
+        openSessionsCount,
         autoConfirm,
         slots,
       ];
+}
+
+class ScrimSessionMyBookingEntity extends Equatable {
+  const ScrimSessionMyBookingEntity({
+    required this.id,
+    required this.referenceCode,
+    required this.status,
+    this.teamName,
+  });
+
+  final int id;
+  final String referenceCode;
+  final String status;
+  final String? teamName;
+
+  @override
+  List<Object?> get props => [id, referenceCode, status, teamName];
+}
+
+class ScrimBookingCountsEntity extends Equatable {
+  const ScrimBookingCountsEntity({
+    this.all = 0,
+    this.pending = 0,
+    this.confirmed = 0,
+    this.waitlisted = 0,
+    this.rejected = 0,
+    this.cancelled = 0,
+  });
+
+  final int all;
+  final int pending;
+  final int confirmed;
+  final int waitlisted;
+  final int rejected;
+  final int cancelled;
+
+  @override
+  List<Object?> get props =>
+      [all, pending, confirmed, waitlisted, rejected, cancelled];
 }
 
 class ScrimSessionEntity extends Equatable {
@@ -65,10 +113,15 @@ class ScrimSessionEntity extends Equatable {
     this.capacity = 0,
     this.spotsLeft = 0,
     this.isFull = false,
+    this.isBookable = true,
+    this.bookingOpensAt,
+    this.myBooking,
+    this.seriesId,
     this.seriesName,
     this.seriesMode,
     this.gameName,
     this.slotLabel,
+    this.maxPlayersPerTeam = 4,
   });
 
   final int id;
@@ -78,10 +131,15 @@ class ScrimSessionEntity extends Equatable {
   final int capacity;
   final int spotsLeft;
   final bool isFull;
+  final bool isBookable;
+  final String? bookingOpensAt;
+  final ScrimSessionMyBookingEntity? myBooking;
+  final int? seriesId;
   final String? seriesName;
   final String? seriesMode;
   final String? gameName;
   final String? slotLabel;
+  final int maxPlayersPerTeam;
 
   @override
   List<Object?> get props => [
@@ -92,10 +150,15 @@ class ScrimSessionEntity extends Equatable {
         capacity,
         spotsLeft,
         isFull,
+        isBookable,
+        bookingOpensAt,
+        myBooking,
+        seriesId,
         seriesName,
         seriesMode,
         gameName,
         slotLabel,
+        maxPlayersPerTeam,
       ];
 }
 
@@ -240,6 +303,7 @@ abstract final class PlayerScrimParser {
         (s) => ScrimSeriesEntity(
           id: _int(s['id']),
           name: _str(s['name']) ?? 'Scrim Series',
+          description: _str(s['description']),
           mode: _str(s['mode']),
           gameName: _str(_map(s['game'])?['name']),
           daysOfWeek: (s['days_of_week'] is List)
@@ -249,6 +313,8 @@ abstract final class PlayerScrimParser {
               : const [],
           matchesPerSession: _int(s['matches_per_session']),
           maxTeamsPerSlot: _int(s['max_teams_per_slot']),
+          maxPlayersPerTeam: _int(s['max_players_per_team'], 4),
+          openSessionsCount: _int(s['open_sessions_count']),
           autoConfirm: _bool(s['auto_confirm_bookings']),
           slots: _list(s['slots'])
               .map(
@@ -275,10 +341,25 @@ abstract final class PlayerScrimParser {
           capacity: _int(s['capacity']),
           spotsLeft: _int(s['spots_left']),
           isFull: _bool(s['is_full']),
+          isBookable: s.containsKey('is_bookable')
+              ? _bool(s['is_bookable'])
+              : !_bool(s['is_full']),
+          bookingOpensAt: _str(s['booking_opens_at']),
+          myBooking: _map(s['my_booking']) != null
+              ? ScrimSessionMyBookingEntity(
+                  id: _int(_map(s['my_booking'])!['id']),
+                  referenceCode:
+                      _str(_map(s['my_booking'])!['reference_code']) ?? '',
+                  status: _str(_map(s['my_booking'])!['status']) ?? 'pending',
+                  teamName: _str(_map(s['my_booking'])!['team_name']),
+                )
+              : null,
+          seriesId: _intOrNull(_map(s['series'])?['id']),
           seriesName: _str(_map(s['series'])?['name']),
           seriesMode: _str(_map(s['series'])?['mode']),
           gameName: _str(_map(_map(s['series'])?['game'])?['name']),
           slotLabel: _str(_map(s['slot'])?['label']),
+          maxPlayersPerTeam: _int(_map(s['series'])?['max_players_per_team'], 4),
         ),
       )
       .toList();
@@ -319,6 +400,18 @@ abstract final class PlayerScrimParser {
             ),
           )
           .toList();
+
+  static ScrimBookingCountsEntity parseCounts(dynamic raw) {
+    final c = _map(raw) ?? const {};
+    return ScrimBookingCountsEntity(
+      all: _int(c['all']),
+      pending: _int(c['pending']),
+      confirmed: _int(c['confirmed']),
+      waitlisted: _int(c['waitlisted']),
+      rejected: _int(c['rejected']),
+      cancelled: _int(c['cancelled']),
+    );
+  }
 
   static List<ScrimRoomMatchEntity> parseRooms(dynamic data) => _list(data)
       .map(

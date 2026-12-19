@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/di/providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/player_scrim_entity.dart';
 import '../controller/player_scrim_controller.dart';
+import '../widgets/scrim_booking_sheet.dart';
 
 class PlayerScrimsPage extends ConsumerStatefulWidget {
   const PlayerScrimsPage({super.key});
@@ -16,12 +16,58 @@ class PlayerScrimsPage extends ConsumerStatefulWidget {
 }
 
 class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
+  final _sessionsScrollCtrl = ScrollController();
+  final _bookingsScrollCtrl = ScrollController();
+
   @override
   void initState() {
     super.initState();
+    _sessionsScrollCtrl.addListener(_onSessionsScroll);
+    _bookingsScrollCtrl.addListener(_onBookingsScroll);
     Future.microtask(
       () => ref.read(playerScrimControllerProvider.notifier).fetchAll(),
     );
+  }
+
+  void _onSessionsScroll() {
+    if (_sessionsScrollCtrl.position.pixels >=
+        _sessionsScrollCtrl.position.maxScrollExtent - 200) {
+      ref.read(playerScrimControllerProvider.notifier).loadMoreSessions();
+    }
+  }
+
+  void _onBookingsScroll() {
+    if (_bookingsScrollCtrl.position.pixels >=
+        _bookingsScrollCtrl.position.maxScrollExtent - 200) {
+      ref.read(playerScrimControllerProvider.notifier).loadMoreBookings();
+    }
+  }
+
+  String _fmtDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickDate(String? current) async {
+    final now = DateTime.now();
+    final initial = current != null
+        ? (DateTime.tryParse(current) ?? now)
+        : now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial.isBefore(now) ? now : initial,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 90)),
+    );
+    if (picked == null || !mounted) return;
+    ref
+        .read(playerScrimControllerProvider.notifier)
+        .selectDate(_fmtDate(picked));
+  }
+
+  @override
+  void dispose() {
+    _sessionsScrollCtrl.dispose();
+    _bookingsScrollCtrl.dispose();
+    super.dispose();
   }
 
   void _snack(String msg, {bool isError = false}) {
@@ -38,76 +84,14 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
   }
 
   Future<void> _showBookSheet(ScrimSessionEntity session) async {
-    final bottomSafe = MediaQuery.viewPaddingOf(context).bottom;
-    try {
-      final overview =
-          await ref.read(playerSquadRepositoryProvider).getSquadsOverview();
-      if (!mounted) return;
-      if (overview.teams.isEmpty) {
-        _snack(
-          'You need a tournament team first before booking a scrim.',
-          isError: true,
-        );
-        return;
-      }
-
-      await showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: AppColors.cardBackground,
-        shape: const RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-        ),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            bottomSafe + AppSpacing.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Book ${session.seriesName ?? 'Scrim'}',
-                style: AppTextStyles.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Select which team will play this session:',
-                style: AppTextStyles.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ...overview.teams.map(
-                (t) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.groups_rounded,
-                    color: AppColors.primary,
-                  ),
-                  title: Text(t.name, style: AppTextStyles.titleMedium),
-                  subtitle: Text(
-                    '${t.memberCount} member(s)',
-                    style: AppTextStyles.bodySmall,
-                  ),
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    final (ok, msg) = await ref
-                        .read(playerScrimControllerProvider.notifier)
-                        .book(sessionId: session.id, teamId: t.id);
-                    if (!mounted) return;
-                    _snack(msg, isError: !ok);
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    } catch (_) {
-      if (mounted) _snack('Could not load your teams.', isError: true);
-    }
+    final result = await showScrimBookingSheet(
+      context,
+      ref: ref,
+      session: session,
+    );
+    if (!mounted || result == null) return;
+    final (ok, msg) = result;
+    _snack(msg, isError: !ok);
   }
 
   Future<void> _showStandingsSheet(int sessionId) async {
@@ -334,6 +318,223 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
     );
   }
 
+  Future<void> _showLookupSheet() async {
+    final seriesList = ref.read(playerScrimControllerProvider).series;
+    if (seriesList.isEmpty) {
+      _snack('No scrim series loaded yet.', isError: true);
+      return;
+    }
+
+    int selectedSeriesId = seriesList.first.id;
+    final codeCtrl = TextEditingController();
+    Map<String, dynamic>? result;
+    String? error;
+    bool loading = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.cardBackground,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
+          final bottomSafe = MediaQuery.viewPaddingOf(ctx).bottom;
+          final bottomPad =
+              (bottomInset > bottomSafe ? bottomInset : bottomSafe) +
+                  AppSpacing.lg;
+
+          final booking = result?['booking'] as Map<String, dynamic>?;
+          final found = result?['found'] == true && booking != null;
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              bottomPad,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'Track Scrim Booking',
+                  style: AppTextStyles.titleMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Enter the SX-XXXXXX reference code to check status.',
+                  style: AppTextStyles.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.md),
+                DropdownButtonFormField<int>(
+                  value: selectedSeriesId,
+                  dropdownColor: AppColors.cardBackground,
+                  decoration: const InputDecoration(labelText: 'Scrim Series'),
+                  items: seriesList
+                      .map(
+                        (s) => DropdownMenuItem(
+                          value: s.id,
+                          child: Text(
+                            s.name,
+                            style: AppTextStyles.bodyMedium.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setSheetState(() => selectedSeriesId = v);
+                  },
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                TextField(
+                  controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  style: AppTextStyles.titleMedium,
+                  decoration: const InputDecoration(
+                    hintText: 'e.g. SX-AB12CD',
+                    prefixIcon: Icon(
+                      Icons.confirmation_number_outlined,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ElevatedButton(
+                  onPressed: loading
+                      ? null
+                      : () async {
+                          final code = codeCtrl.text.trim();
+                          if (code.length < 4) {
+                            setSheetState(
+                              () => error = 'Enter a valid reference code.',
+                            );
+                            return;
+                          }
+                          setSheetState(() {
+                            loading = true;
+                            error = null;
+                            result = null;
+                          });
+                          try {
+                            final data = await ref
+                                .read(playerScrimControllerProvider.notifier)
+                                .lookupBooking(
+                                  seriesId: selectedSeriesId,
+                                  referenceCode: code,
+                                );
+                            setSheetState(() {
+                              result = data;
+                              loading = false;
+                            });
+                          } catch (_) {
+                            setSheetState(() {
+                              error = 'Lookup failed. Please try again.';
+                              loading = false;
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                    ),
+                  ),
+                  child: loading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.textPrimary,
+                          ),
+                        )
+                      : const Text(
+                          'Check Status',
+                          style: AppTextStyles.labelLarge,
+                        ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    error!,
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (result != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Container(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                      border: Border.all(color: AppColors.cardBorder),
+                    ),
+                    child: found
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${booking['team_name'] ?? 'Squad'}',
+                                style: AppTextStyles.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${booking['reference_code']} • ${(booking['status'] ?? '').toString().toUpperCase()}',
+                                style: AppTextStyles.bodySmall.copyWith(
+                                  color: AppColors.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (booking['session_date'] != null ||
+                                  booking['session_label'] != null) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    if (booking['session_date'] != null)
+                                      booking['session_date'].toString(),
+                                    if (booking['session_label'] != null)
+                                      booking['session_label'].toString(),
+                                  ].join(' • '),
+                                  style: AppTextStyles.bodySmall,
+                                ),
+                              ],
+                              if (booking['rejection_reason'] != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Reason: ${booking['rejection_reason']}',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        : Text(
+                            'No booking found for "${result?['query'] ?? ''}".',
+                            style: AppTextStyles.bodySmall,
+                            textAlign: TextAlign.center,
+                          ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    codeCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(playerScrimControllerProvider);
@@ -345,6 +546,16 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
         backgroundColor: AppColors.surface,
         elevation: 0,
         title: const Text('Scrims', style: AppTextStyles.titleMedium),
+        actions: [
+          IconButton(
+            onPressed: _showLookupSheet,
+            tooltip: 'Track booking by code',
+            icon: const Icon(
+              Icons.search_rounded,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -365,7 +576,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                   const SizedBox(width: AppSpacing.xs + 2),
                   Expanded(
                     child: _TabPill(
-                      label: 'Bookings (${state.bookings.length})',
+                      label: 'Bookings (${state.bookingCounts.all > 0 ? state.bookingCounts.all : state.bookings.length})',
                       selected: state.selectedTab == 1,
                       onTap: () => notifier.selectTab(1),
                     ),
@@ -440,85 +651,308 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
     };
   }
 
-  Widget _buildSessions(PlayerScrimState state) {
-    if (state.sessions.isEmpty) {
-      return const _EmptyList('No open scrim sessions right now.');
-    }
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      itemCount: state.sessions.length,
-      itemBuilder: (_, i) {
-        final s = state.sessions[i];
-        return Container(
-          margin: const EdgeInsets.only(bottom: AppSpacing.md),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.cardBorder),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      s.seriesName ?? 'Scrim Session',
-                      style: AppTextStyles.titleMedium,
-                    ),
-                  ),
-                  _Tag(
-                    label: s.isFull ? 'FULL' : '${s.spotsLeft} LEFT',
-                    color: s.isFull ? AppColors.error : AppColors.success,
-                  ),
-                ],
+  Widget _buildDateStrip(PlayerScrimState state) {
+    final notifier = ref.read(playerScrimControllerProvider.notifier);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = List.generate(4, (i) => today.add(Duration(days: i)));
+    final labels = ['Today', 'Tomorrow'];
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+
+    return Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm + 4,
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            ...List.generate(days.length, (i) {
+              final d = days[i];
+              final iso = _fmtDate(d);
+              final label =
+                  i < labels.length ? labels[i] : '${d.day} ${months[d.month - 1]}';
+              return Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.xs + 2),
+                child: _DateChip(
+                  label: label,
+                  selected: state.selectedDate == iso,
+                  onTap: () => notifier.selectDate(iso),
+                ),
+              );
+            }),
+            if (state.selectedDate != null &&
+                !days.any((d) => _fmtDate(d) == state.selectedDate))
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.xs + 2),
+                child: _DateChip(
+                  label: state.selectedDate!,
+                  selected: true,
+                  onTap: () => _pickDate(state.selectedDate),
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                [
-                  if (s.gameName != null) s.gameName!,
-                  if (s.sessionDate != null) s.sessionDate!,
-                  if (s.slotLabel != null) s.slotLabel!,
-                ].join(' • '),
-                style: AppTextStyles.bodySmall,
+            IconButton(
+              onPressed: () => _pickDate(state.selectedDate),
+              tooltip: 'Pick a date',
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.cardBackground,
+                side: const BorderSide(color: AppColors.divider),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: s.isFull || state.isMutating
-                      ? null
-                      : () => _showBookSheet(s),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                    ),
+              icon: const Icon(
+                Icons.calendar_month_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+            ),
+            if (state.selectedSeriesId != null) ...[
+              const SizedBox(width: AppSpacing.xs + 2),
+              InputChip(
+                label: Text(
+                  state.series
+                          .where((x) => x.id == state.selectedSeriesId)
+                          .firstOrNull
+                          ?.name ??
+                      'Series',
+                  style: AppTextStyles.bodySmall.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
                   ),
-                  child: Text(
-                    s.isFull ? 'Session Full' : 'Book Slot',
-                    style: AppTextStyles.labelLarge,
-                  ),
+                ),
+                onDeleted: () => notifier.filterBySeries(null),
+                deleteIconColor: AppColors.primary,
+                backgroundColor: AppColors.primary.withValues(alpha: 0.14),
+                side: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.4),
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSessions(PlayerScrimState state) {
+    final header = _buildDateStrip(state);
+    if (state.sessions.isEmpty) {
+      return Column(
+        children: [
+          header,
+          const Expanded(
+            child: _EmptyList('No scrim sessions found for this date.'),
           ),
-        );
-      },
+        ],
+      );
+    }
+    return Column(
+      children: [
+        header,
+        Expanded(
+          child: ListView.builder(
+            controller: _sessionsScrollCtrl,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpacing.md),
+            itemCount:
+                state.sessions.length + (state.isLoadingMoreSessions ? 1 : 0),
+            itemBuilder: (_, i) {
+              if (i >= state.sessions.length) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+                );
+              }
+              final s = state.sessions[i];
+              final myBooking = s.myBooking;
+              final hasBooked = myBooking != null;
+              final canBook = s.isBookable &&
+                  !s.isFull &&
+                  !hasBooked &&
+                  !state.isMutating;
+              final tagLabel = hasBooked
+                  ? myBooking.status.toUpperCase()
+                  : (s.isFull
+                      ? 'FULL'
+                      : (s.isBookable ? '${s.spotsLeft} LEFT' : 'OPENS SOON'));
+              final tagColor = hasBooked
+                  ? (myBooking.status == 'confirmed'
+                      ? AppColors.success
+                      : AppColors.warning)
+                  : (s.isFull
+                      ? AppColors.error
+                      : (s.isBookable
+                          ? AppColors.success
+                          : AppColors.warning));
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.cardBackground,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: hasBooked
+                        ? tagColor.withValues(alpha: 0.45)
+                        : AppColors.cardBorder,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            s.seriesName ?? 'Scrim Session',
+                            style: AppTextStyles.titleMedium,
+                          ),
+                        ),
+                        _Tag(label: tagLabel, color: tagColor),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if (s.gameName != null) s.gameName!,
+                        if (s.sessionDate != null) s.sessionDate!,
+                        if (s.slotLabel != null) s.slotLabel!,
+                      ].join(' • '),
+                      style: AppTextStyles.bodySmall,
+                    ),
+                    if (hasBooked) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Booked: ${myBooking.teamName ?? 'Your squad'} • ${myBooking.referenceCode}',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: tagColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: canBook ? () => _showBookSheet(s) : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.full),
+                          ),
+                        ),
+                        child: Text(
+                          hasBooked
+                              ? 'Already ${myBooking.status == 'confirmed' ? 'Confirmed' : 'Booked'}'
+                              : (s.isFull
+                                  ? 'Session Full'
+                                  : (s.isBookable
+                                      ? 'Book Slot'
+                                      : 'Booking Opens Soon')),
+                          style: AppTextStyles.labelLarge,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildBookings(PlayerScrimState state) {
+    final notifier = ref.read(playerScrimControllerProvider.notifier);
+    final c = state.bookingCounts;
+    final filterBar = Container(
+      color: AppColors.surface,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.sm + 4,
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            _DateChip(
+              label: 'All (${c.all})',
+              selected: state.selectedBookingStatus == 'all',
+              onTap: () => notifier.selectBookingStatus('all'),
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            _DateChip(
+              label: 'Pending (${c.pending})',
+              selected: state.selectedBookingStatus == 'pending',
+              onTap: () => notifier.selectBookingStatus('pending'),
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            _DateChip(
+              label: 'Confirmed (${c.confirmed})',
+              selected: state.selectedBookingStatus == 'confirmed',
+              onTap: () => notifier.selectBookingStatus('confirmed'),
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            _DateChip(
+              label: 'Rejected (${c.rejected})',
+              selected: state.selectedBookingStatus == 'rejected',
+              onTap: () => notifier.selectBookingStatus('rejected'),
+            ),
+            const SizedBox(width: AppSpacing.xs + 2),
+            _DateChip(
+              label: 'Cancelled (${c.cancelled})',
+              selected: state.selectedBookingStatus == 'cancelled',
+              onTap: () => notifier.selectBookingStatus('cancelled'),
+            ),
+          ],
+        ),
+      ),
+    );
+
     if (state.bookings.isEmpty) {
-      return const _EmptyList('You have no scrim bookings yet.');
+      return Column(
+        children: [
+          filterBar,
+          Expanded(
+            child: _EmptyList(
+              state.selectedBookingStatus == 'all'
+                  ? 'You have no scrim bookings yet.'
+                  : 'No ${state.selectedBookingStatus} bookings found.',
+            ),
+          ),
+        ],
+      );
     }
-    return ListView.builder(
+
+    return Column(
+      children: [
+        filterBar,
+        Expanded(
+          child: ListView.builder(
+      controller: _bookingsScrollCtrl,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(AppSpacing.md),
-      itemCount: state.bookings.length,
+      itemCount: state.bookings.length + (state.isLoadingMoreBookings ? 1 : 0),
       itemBuilder: (_, i) {
+        if (i >= state.bookings.length) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          );
+        }
         final b = state.bookings[i];
         final isConfirmed = b.status == 'confirmed';
         final isCancelled = b.status == 'cancelled' || b.status == 'rejected';
@@ -600,7 +1034,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                       label: const Text('Standings',
                           style: AppTextStyles.bodySmall),
                     ),
-                  if (!isCancelled)
+                  if (!isConfirmed && !isCancelled)
                     TextButton(
                       onPressed: state.isMutating
                           ? null
@@ -625,6 +1059,9 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
           ),
         );
       },
+          ),
+        ),
+      ],
     );
   }
 
@@ -638,7 +1075,11 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
       itemCount: state.series.length,
       itemBuilder: (_, i) {
         final s = state.series[i];
-        return Container(
+        return GestureDetector(
+          onTap: () => ref
+              .read(playerScrimControllerProvider.notifier)
+              .filterBySeries(s.id),
+          child: Container(
           margin: const EdgeInsets.only(bottom: AppSpacing.md),
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
@@ -654,6 +1095,13 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                   Expanded(
                     child: Text(s.name, style: AppTextStyles.titleMedium),
                   ),
+                  if (s.openSessionsCount > 0) ...[
+                    _Tag(
+                      label: '${s.openSessionsCount} OPEN',
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   if (s.autoConfirm)
                     const _Tag(label: 'AUTO-CONFIRM', color: AppColors.success),
                 ],
@@ -698,8 +1146,48 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
               ],
             ],
           ),
+          ),
         );
       },
+    );
+  }
+}
+
+class _DateChip extends StatelessWidget {
+  const _DateChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primary.withValues(alpha: 0.18)
+              : AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(AppRadius.full),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.cardBorder,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.bodySmall.copyWith(
+            color: selected ? AppColors.primary : AppColors.textSecondary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
     );
   }
 }

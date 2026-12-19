@@ -152,6 +152,7 @@ abstract final class ApiConstants {
   static const String playerScrimsBookings = '/player/scrims/bookings';
   static const String playerScrimsBookingsCancel =
       '/player/scrims/bookings/cancel';
+  static const String playerScrimsLookup = '/player/scrims/lookup';
   static const String playerScrimsStandings = '/player/scrims/standings';
   static const String playerScrimsRoom = '/player/scrims/room';
 }
