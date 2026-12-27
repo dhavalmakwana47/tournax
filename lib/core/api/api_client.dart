@@ -91,6 +91,25 @@ class ApiClient {
     }
   }
 
+  Future<List<int>> getBytes(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      final response = await _dioClient.dio.get<List<int>>(
+        path,
+        queryParameters: queryParameters,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    } on DioException catch (e) {
+      throw _resolveException(e);
+    } catch (e, st) {
+      appLogger.e('ApiClient.getBytes unexpected', error: e, stackTrace: st);
+      throw ApiException(message: e.toString());
+    }
+  }
+
   ApiException _resolveException(DioException e) {
     if (e.error is ApiException) return e.error as ApiException;
     if (e.response != null) {

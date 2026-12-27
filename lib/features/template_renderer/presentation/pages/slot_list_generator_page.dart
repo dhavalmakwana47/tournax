@@ -15,6 +15,7 @@ import '../../../tournament/domain/entities/tournament_entity.dart';
 import '../../../tournament/domain/entities/group_entity.dart';
 import '../../../tournament/domain/entities/match_entity.dart';
 import '../../domain/models/template_model.dart';
+import '../../data/saved_poster_store.dart';
 import '../controller/slot_list_generator_controller.dart';
 import '../renderer/template_renderer.dart';
 
@@ -444,6 +445,43 @@ class _SlotListGeneratorPageState extends ConsumerState<SlotListGeneratorPage> {
     }
   }
 
+  Future<void> _saveToDevicePosters(SlotListGeneratorState state) async {
+    if (state.selectedTemplate == null) return;
+    try {
+      await Future.delayed(const Duration(milliseconds: 180));
+      final boundary =
+          _exportBoundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) throw Exception('Canvas not ready');
+      final ui.Image image = await boundary.toImage(pixelRatio: 1.0);
+      final ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) throw Exception('Render failed');
+      await SavedPosterStore.save(
+        pngBytes: byteData.buffer.asUint8List(),
+        title: widget.group.name,
+        subtitle: widget.tournament.name,
+        category: 'slot_list',
+        templateName: state.selectedTemplate!.name,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Slot list saved! Tap bookmark icon to view.'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to save: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(slotListGeneratorControllerProvider);
@@ -730,25 +768,82 @@ class _SlotListGeneratorPageState extends ConsumerState<SlotListGeneratorPage> {
                   ],
                 ),
               ),
-              IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.08),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  padding: const EdgeInsets.all(8),
+              PopupMenuButton<String>(
+                color: const Color(0xFF131A2A),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: const BorderSide(color: Color(0xFF223049)),
                 ),
-                tooltip: 'Share Graphic',
-                icon: _isSharing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                      )
-                    : const Icon(Icons.share_rounded, color: AppColors.textPrimary, size: 18),
-                onPressed: (_isSharing || state.selectedTemplate == null)
-                    ? null
-                    : () => _handleShare(state, notifier),
+                tooltip: 'More options',
+                icon: Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.more_vert_rounded,
+                    color: AppColors.textPrimary,
+                    size: 18,
+                  ),
+                ),
+                onSelected: (v) {
+                  if (v == 'save' && state.selectedTemplate != null) {
+                    _saveToDevicePosters(state);
+                  } else if (v == 'saved') {
+                    showSavedPostersSheet(
+                      context,
+                      category: 'slot_list',
+                      title: 'Saved Slot Lists',
+                    );
+                  } else if (v == 'share' &&
+                      !_isSharing &&
+                      state.selectedTemplate != null) {
+                    _handleShare(state, notifier);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'save',
+                    enabled: state.selectedTemplate != null,
+                    child: const Row(
+                      children: [
+                        Icon(Icons.bookmark_add_outlined,
+                            size: 18, color: AppColors.accent),
+                        SizedBox(width: 10),
+                        Text('Save Slot List Poster',
+                            style: TextStyle(color: AppColors.textPrimary)),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'saved',
+                    child: Row(
+                      children: [
+                        Icon(Icons.collections_bookmark_outlined,
+                            size: 18, color: AppColors.textPrimary),
+                        SizedBox(width: 10),
+                        Text('Saved Slot Lists',
+                            style: TextStyle(color: AppColors.textPrimary)),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'share',
+                    enabled: !_isSharing && state.selectedTemplate != null,
+                    child: const Row(
+                      children: [
+                        Icon(Icons.share_rounded,
+                            size: 18, color: AppColors.textPrimary),
+                        SizedBox(width: 10),
+                        Text('Share Graphic',
+                            style: TextStyle(color: AppColors.textPrimary)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 4),
               Container(
                 height: 38,
                 decoration: BoxDecoration(

@@ -15,6 +15,7 @@ import '../../../../core/utils/app_toast.dart';
 import '../../../tournament/domain/entities/tournament_entity.dart';
 import '../../../tournament/domain/entities/leaderboard_item_entity.dart';
 import '../../domain/models/template_model.dart';
+import '../../data/saved_poster_store.dart';
 import '../controller/leaderboard_generator_controller.dart';
 import '../renderer/template_renderer.dart';
 
@@ -276,6 +277,26 @@ class _LeaderboardGeneratorPageState extends ConsumerState<LeaderboardGeneratorP
         );
       },
     );
+  }
+
+  Future<void> _saveToDevicePosters(LeaderboardGeneratorState state) async {
+    if (state.selectedTemplate == null) return;
+    try {
+      final bytes = await _captureCanvasBytes();
+      if (bytes == null) throw Exception('Canvas not ready');
+      await SavedPosterStore.save(
+        pngBytes: bytes,
+        title: widget.args.name,
+        subtitle: widget.tournament.name,
+        category: 'leaderboard',
+        templateName: state.selectedTemplate!.name,
+      );
+      if (!mounted) return;
+      AppToast.showSuccess(context, 'Saved! Tap the bookmark icon to view.');
+    } catch (e) {
+      if (!mounted) return;
+      AppToast.showError(context, 'Failed to save poster: $e');
+    }
   }
 
   Future<void> _handleShare(
@@ -1054,44 +1075,98 @@ class _LeaderboardGeneratorPageState extends ConsumerState<LeaderboardGeneratorP
               ),
               const SizedBox(width: 6),
 
-              // Studio Action Buttons: Template Selector + Share + Export
+              // Studio Action Buttons: More Menu + Export
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Template Selector Icon Button
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: const Color(0xFF182032),
-                      shape: RoundedRectangleBorder(
+                  PopupMenuButton<String>(
+                    color: const Color(0xFF131A2A),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: const BorderSide(color: Color(0xFF223049)),
+                    ),
+                    tooltip: 'More options',
+                    icon: Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
-                        side: BorderSide(color: AppColors.primary.withValues(alpha: 0.4)),
                       ),
-                      padding: const EdgeInsets.all(8),
+                      child: const Icon(
+                        Icons.more_vert_rounded,
+                        color: AppColors.textPrimary,
+                        size: 18,
+                      ),
                     ),
-                    tooltip: 'Select Template',
-                    icon: const Icon(Icons.dashboard_customize_outlined, size: 18, color: AppColors.primary),
-                    onPressed: () => _showTemplateSelectorModal(context, state, notifier),
+                    onSelected: (v) {
+                      if (v == 'templates') {
+                        _showTemplateSelectorModal(context, state, notifier);
+                      } else if (v == 'save' && state.selectedTemplate != null) {
+                        _saveToDevicePosters(state);
+                      } else if (v == 'saved') {
+                        showSavedPostersSheet(
+                          context,
+                          category: 'leaderboard',
+                          title: 'Saved Leaderboards',
+                        );
+                      } else if (v == 'share' && !_isSharing) {
+                        _handleShare(state, notifier);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'templates',
+                        child: Row(
+                          children: [
+                            Icon(Icons.dashboard_customize_outlined,
+                                size: 18, color: AppColors.primary),
+                            SizedBox(width: 10),
+                            Text('Select Template',
+                                style: TextStyle(color: AppColors.textPrimary)),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'save',
+                        enabled: state.selectedTemplate != null,
+                        child: const Row(
+                          children: [
+                            Icon(Icons.bookmark_add_outlined,
+                                size: 18, color: AppColors.accent),
+                            SizedBox(width: 10),
+                            Text('Save Poster',
+                                style: TextStyle(color: AppColors.textPrimary)),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'saved',
+                        child: Row(
+                          children: [
+                            Icon(Icons.collections_bookmark_outlined,
+                                size: 18, color: AppColors.textPrimary),
+                            SizedBox(width: 10),
+                            Text('Saved Leaderboards',
+                                style: TextStyle(color: AppColors.textPrimary)),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'share',
+                        enabled: !_isSharing,
+                        child: const Row(
+                          children: [
+                            Icon(Icons.share_rounded,
+                                size: 18, color: AppColors.textPrimary),
+                            SizedBox(width: 10),
+                            Text('Share Graphic',
+                                style: TextStyle(color: AppColors.textPrimary)),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-
-                  // Share Button
-                  IconButton(
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.08),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.all(8),
-                    ),
-                    tooltip: 'Share Graphic',
-                    icon: _isSharing
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.share_rounded, color: Colors.white, size: 18),
-                    onPressed: _isSharing ? null : () => _handleShare(state, notifier),
-                  ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
 
                   // Download PNG Button
                   ElevatedButton.icon(

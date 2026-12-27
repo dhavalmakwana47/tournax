@@ -1,5 +1,7 @@
 abstract final class ApiConstants {
-  static const String baseUrl = 'https://tournax.in/api/v1';
+    
+//   static const String baseUrl = 'https://tournax.in/api/v1';
+  static const String baseUrl = 'http://10.215.142.115:8000/api/v1';
 
   static const Duration connectTimeout = Duration(seconds: 15);
   static const Duration receiveTimeout = Duration(seconds: 15);
@@ -52,10 +54,27 @@ abstract final class ApiConstants {
   static const String organizerScrimsActivate = '/organizer/scrims/activate';
   static const String organizerScrimsPause = '/organizer/scrims/pause';
   static const String organizerScrimsClose = '/organizer/scrims/close';
+  static const String organizerScrimsStandings = '/organizer/scrims/standings';
+  static const String organizerScrimsPointSystemsStore =
+      '/organizer/scrims/point-systems/store';
+  static const String organizerScrimsPointSystemsUpdate =
+      '/organizer/scrims/point-systems/update';
   static const String organizerScrimsGenerateSessions =
       '/organizer/scrims/generate-sessions';
+  static const String organizerScrimsSessionsStore =
+      '/organizer/scrims/sessions/store';
+  static const String organizerScrimsSessionsCustom =
+      '/organizer/scrims/sessions/custom';
+  static const String organizerScrimsSessionsUpdate =
+      '/organizer/scrims/sessions/update';
+  static const String organizerScrimsSessionsDelete =
+      '/organizer/scrims/sessions/delete';
+  static const String organizerScrimsSessionsPointSystem =
+      '/organizer/scrims/sessions/point-system';
   static const String organizerScrimsBookingsApprove =
       '/organizer/scrims/bookings/approve';
+  static const String organizerScrimsBookingsApproveAll =
+      '/organizer/scrims/bookings/approve-all';
   static const String organizerScrimsBookingsReject =
       '/organizer/scrims/bookings/reject';
   static const String organizerScrimsSessionsLock =
@@ -64,10 +83,45 @@ abstract final class ApiConstants {
       '/organizer/scrims/sessions/unlock';
   static const String organizerScrimsSessionsMatchStore =
       '/organizer/scrims/sessions/matches/store';
+  static const String organizerScrimsSessionsMatchGenerate =
+      '/organizer/scrims/sessions/matches/generate';
+  static const String organizerScrimsSessionsMatchDelete =
+      '/organizer/scrims/sessions/matches/delete';
+  static const String organizerScrimsSessionsMatchProofs =
+      '/organizer/scrims/sessions/matches/proofs';
+  static const String organizerScrimsSessionsMatchProofsReview =
+      '/organizer/scrims/sessions/matches/proofs/review';
+  static const String organizerScrimsSessionsMatchProofsOcrParse =
+      '/organizer/scrims/sessions/matches/proofs/ocr-parse';
+  static const String organizerScrimsSessionsUpdateSlots =
+      '/organizer/scrims/sessions/update-slots';
+  static const String organizerScrimsSessionsImportMatchTeams =
+      '/organizer/scrims/sessions/import-match-teams';
   static const String organizerScrimsSessionsRegisterTeam =
       '/organizer/scrims/sessions/register-team';
   static const String organizerScrimsSessionsPublishRoom =
       '/organizer/scrims/sessions/publish-room';
+  static const String organizerScrimsPlayersStore =
+      '/organizer/scrims/players/store';
+  static const String organizerScrimsPlayersUpdate =
+      '/organizer/scrims/players/update';
+  static const String organizerScrimsPlayersDelete =
+      '/organizer/scrims/players/delete';
+  static const String organizerScrimsPolls = '/organizer/scrims/polls';
+  static const String organizerScrimsPollsStore =
+      '/organizer/scrims/polls/store';
+  static const String organizerScrimsPollsUpdate =
+      '/organizer/scrims/polls/update';
+  static const String organizerScrimsPollsStatus =
+      '/organizer/scrims/polls/status';
+  static const String organizerScrimsPollsDelete =
+      '/organizer/scrims/polls/delete';
+  static String organizerScrimsTeamImportTemplate(int seriesId) =>
+      '/organizer/scrims/$seriesId/teams/import-template';
+  static String organizerScrimsSessionTeamsExport(int sessionId) =>
+      '/organizer/scrims/sessions/$sessionId/teams/export';
+  static String organizerScrimsSessionTeamsImport(int sessionId) =>
+      '/organizer/scrims/sessions/$sessionId/teams/import';
 
   static const String tournaments = '/organizer/tournaments';
   static const String tournamentsMeta = '/organizer/tournaments/meta';
