@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/api/api_constants.dart';
@@ -11,9 +12,12 @@ class PlayerScrimState extends Equatable {
     this.series = const [],
     this.sessions = const [],
     this.bookings = const [],
+    this.games = const [],
     this.selectedTab = 0,
     this.selectedDate,
     this.selectedSeriesId,
+    this.selectedGameId,
+    this.searchQuery = '',
     this.selectedBookingStatus = 'all',
     this.bookingCounts = const ScrimBookingCountsEntity(),
     this.sessionsPage = 1,
@@ -30,11 +34,14 @@ class PlayerScrimState extends Equatable {
   final List<ScrimSeriesEntity> series;
   final List<ScrimSessionEntity> sessions;
   final List<ScrimBookingEntity> bookings;
+  final List<ScrimGameFilterEntity> games;
   final int selectedTab;
 
   /// `null` means All Upcoming (`>= today`); otherwise `YYYY-MM-DD`.
   final String? selectedDate;
   final int? selectedSeriesId;
+  final int? selectedGameId;
+  final String searchQuery;
   final String selectedBookingStatus;
   final ScrimBookingCountsEntity bookingCounts;
   final int sessionsPage;
@@ -54,11 +61,15 @@ class PlayerScrimState extends Equatable {
     List<ScrimSeriesEntity>? series,
     List<ScrimSessionEntity>? sessions,
     List<ScrimBookingEntity>? bookings,
+    List<ScrimGameFilterEntity>? games,
     int? selectedTab,
     String? selectedDate,
     bool clearSelectedDate = false,
     int? selectedSeriesId,
     bool clearSelectedSeriesId = false,
+    int? selectedGameId,
+    bool clearSelectedGameId = false,
+    String? searchQuery,
     String? selectedBookingStatus,
     ScrimBookingCountsEntity? bookingCounts,
     int? sessionsPage,
@@ -76,12 +87,17 @@ class PlayerScrimState extends Equatable {
         series: series ?? this.series,
         sessions: sessions ?? this.sessions,
         bookings: bookings ?? this.bookings,
+        games: games ?? this.games,
         selectedTab: selectedTab ?? this.selectedTab,
         selectedDate:
             clearSelectedDate ? null : (selectedDate ?? this.selectedDate),
         selectedSeriesId: clearSelectedSeriesId
             ? null
             : (selectedSeriesId ?? this.selectedSeriesId),
+        selectedGameId: clearSelectedGameId
+            ? null
+            : (selectedGameId ?? this.selectedGameId),
+        searchQuery: searchQuery ?? this.searchQuery,
         selectedBookingStatus:
             selectedBookingStatus ?? this.selectedBookingStatus,
         bookingCounts: bookingCounts ?? this.bookingCounts,
@@ -103,9 +119,12 @@ class PlayerScrimState extends Equatable {
         series,
         sessions,
         bookings,
+        games,
         selectedTab,
         selectedDate,
         selectedSeriesId,
+        selectedGameId,
+        searchQuery,
         selectedBookingStatus,
         bookingCounts,
         sessionsPage,
@@ -121,13 +140,10 @@ class PlayerScrimState extends Equatable {
 }
 
 class PlayerScrimController extends Notifier<PlayerScrimState> {
-  static String _todayIso() {
-    final now = DateTime.now();
-    return '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-  }
+  static String todayIso() => PlayerScrimFormatters.isoDate(DateTime.now());
 
   @override
-  PlayerScrimState build() => PlayerScrimState(selectedDate: _todayIso());
+  PlayerScrimState build() => PlayerScrimState(selectedDate: todayIso());
 
   void selectTab(int index) => state = state.copyWith(selectedTab: index);
 
@@ -142,6 +158,22 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
     return fallback;
   }
 
+  Map<String, dynamic> _sessionsParams(int page) => {
+        'page': page,
+        'per_page': 15,
+        if (state.selectedDate != null && state.selectedDate!.isNotEmpty)
+          'date': state.selectedDate,
+        if (state.selectedSeriesId != null)
+          'scrim_series_id': state.selectedSeriesId,
+        if (state.selectedGameId != null) 'game_id': state.selectedGameId,
+        if (state.searchQuery.trim().isNotEmpty) 'q': state.searchQuery.trim(),
+      };
+
+  Map<String, dynamic> _seriesParams() => {
+        if (state.selectedGameId != null) 'game_id': state.selectedGameId,
+        if (state.searchQuery.trim().isNotEmpty) 'q': state.searchQuery.trim(),
+      };
+
   Future<void> selectDate(String? date) async {
     state = state.copyWith(
       selectedDate: date,
@@ -150,6 +182,37 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
       clearError: true,
     );
     await _reloadSessions();
+  }
+
+  Future<void> selectGame(int? gameId) async {
+    state = state.copyWith(
+      selectedGameId: gameId,
+      clearSelectedGameId: gameId == null,
+      isLoading: true,
+      clearError: true,
+    );
+    await _reloadSeriesAndSessions();
+  }
+
+  Future<void> updateSearch(String query) async {
+    state = state.copyWith(
+      searchQuery: query,
+      isLoading: true,
+      clearError: true,
+    );
+    await _reloadSeriesAndSessions();
+  }
+
+  Future<void> clearFilters() async {
+    state = state.copyWith(
+      searchQuery: '',
+      clearSelectedGameId: true,
+      clearSelectedSeriesId: true,
+      clearSelectedDate: true,
+      isLoading: true,
+      clearError: true,
+    );
+    await _reloadSeriesAndSessions();
   }
 
   Future<void> filterBySeries(int? seriesId) async {
@@ -163,19 +226,42 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
     await _reloadSessions();
   }
 
+  Future<void> _reloadSeriesAndSessions() async {
+    final api = ref.read(apiClientProvider);
+    try {
+      final results = await Future.wait([
+        api.post(ApiConstants.playerScrims, data: _seriesParams()),
+        api.post(ApiConstants.playerScrimsSessions, data: _sessionsParams(1)),
+      ]);
+      final metaGames = results[0]['meta'] is Map
+          ? (results[0]['meta'] as Map)['games']
+          : null;
+      state = state.copyWith(
+        series: PlayerScrimParser.parseSeries(results[0]['data']),
+        games: metaGames != null
+            ? PlayerScrimParser.parseGames(metaGames)
+            : state.games,
+        sessions: PlayerScrimParser.parseSessions(results[1]['data']),
+        sessionsPage: _readMetaInt(results[1], 'current_page', 1),
+        sessionsLastPage: _readMetaInt(results[1], 'last_page', 1),
+        isLoading: false,
+      );
+    } on ApiException catch (e) {
+      state = state.copyWith(isLoading: false, errorMessage: e.message);
+    } catch (_) {
+      state = state.copyWith(
+        isLoading: false,
+        errorMessage: 'Failed to load scrims.',
+      );
+    }
+  }
+
   Future<void> _reloadSessions() async {
     try {
       final res = await ref.read(apiClientProvider).post(
-        ApiConstants.playerScrimsSessions,
-        data: {
-          'page': 1,
-          'per_page': 15,
-          if (state.selectedDate != null && state.selectedDate!.isNotEmpty)
-            'date': state.selectedDate,
-          if (state.selectedSeriesId != null)
-            'scrim_series_id': state.selectedSeriesId,
-        },
-      );
+            ApiConstants.playerScrimsSessions,
+            data: _sessionsParams(1),
+          );
       state = state.copyWith(
         sessions: PlayerScrimParser.parseSessions(res['data']),
         sessionsPage: _readMetaInt(res, 'current_page', 1),
@@ -187,7 +273,7 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
     } catch (_) {
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Failed to load sessions.',
+        errorMessage: 'Failed to load slots.',
       );
     }
   }
@@ -221,13 +307,13 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
   }
 
   Future<Map<String, dynamic>?> lookupBooking({
-    required int seriesId,
+    int? seriesId,
     required String referenceCode,
   }) async {
     final res = await ref.read(apiClientProvider).post(
       ApiConstants.playerScrimsLookup,
       data: {
-        'scrim_series_id': seriesId,
+        if (seriesId != null) 'scrim_series_id': seriesId,
         'reference_code': referenceCode.trim().toUpperCase(),
       },
     );
@@ -249,21 +335,11 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
       clearError: true,
     );
     final api = ref.read(apiClientProvider);
-    final date = state.selectedDate;
 
     try {
       final results = await Future.wait([
-        api.post(ApiConstants.playerScrims),
-        api.post(
-          ApiConstants.playerScrimsSessions,
-          data: {
-            'page': 1,
-            'per_page': 15,
-            if (date != null && date.isNotEmpty) 'date': date,
-            if (state.selectedSeriesId != null)
-              'scrim_series_id': state.selectedSeriesId,
-          },
-        ),
+        api.post(ApiConstants.playerScrims, data: _seriesParams()),
+        api.post(ApiConstants.playerScrimsSessions, data: _sessionsParams(1)),
         api.post(
           ApiConstants.playerScrimsBookings,
           data: {
@@ -274,8 +350,15 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
         ),
       ]);
 
+      final metaGames = results[0]['meta'] is Map
+          ? (results[0]['meta'] as Map)['games']
+          : null;
+
       state = state.copyWith(
         series: PlayerScrimParser.parseSeries(results[0]['data']),
+        games: metaGames != null
+            ? PlayerScrimParser.parseGames(metaGames)
+            : state.games,
         sessions: PlayerScrimParser.parseSessions(results[1]['data']),
         sessionsPage: _readMetaInt(results[1], 'current_page', 1),
         sessionsLastPage: _readMetaInt(results[1], 'last_page', 1),
@@ -306,21 +389,16 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
 
     state = state.copyWith(isLoadingMoreSessions: true);
     try {
-      final date = state.selectedDate;
       final res = await ref.read(apiClientProvider).post(
-        ApiConstants.playerScrimsSessions,
-        data: {
-          'page': state.sessionsPage + 1,
-          'per_page': 15,
-          if (date != null && date.isNotEmpty) 'date': date,
-          if (state.selectedSeriesId != null)
-            'scrim_series_id': state.selectedSeriesId,
-        },
-      );
+            ApiConstants.playerScrimsSessions,
+            data: _sessionsParams(state.sessionsPage + 1),
+          );
+      final incoming = PlayerScrimParser.parseSessions(res['data']);
+      final existing = state.sessions.map((e) => e.id).toSet();
       state = state.copyWith(
         sessions: [
           ...state.sessions,
-          ...PlayerScrimParser.parseSessions(res['data']),
+          ...incoming.where((e) => !existing.contains(e.id)),
         ],
         sessionsPage: _readMetaInt(res, 'current_page', state.sessionsPage),
         sessionsLastPage:
@@ -349,10 +427,12 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
           'status': state.selectedBookingStatus,
         },
       );
+      final incoming = PlayerScrimParser.parseBookings(res['data']);
+      final existing = state.bookings.map((e) => e.id).toSet();
       state = state.copyWith(
         bookings: [
           ...state.bookings,
-          ...PlayerScrimParser.parseBookings(res['data']),
+          ...incoming.where((e) => !existing.contains(e.id)),
         ],
         bookingsPage: _readMetaInt(res, 'current_page', state.bookingsPage),
         bookingsLastPage:
@@ -417,12 +497,127 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
     return PlayerScrimParser.parseStandings(data);
   }
 
-  Future<List<ScrimRoomMatchEntity>> fetchRoom(int sessionId) async {
+  Future<ScrimRoomResponseEntity> fetchRoom(int sessionId) async {
     final res = await ref.read(apiClientProvider).post(
       ApiConstants.playerScrimsRoom,
       data: {'session_id': sessionId},
     );
-    return PlayerScrimParser.parseRooms(res['data']);
+    return PlayerScrimParser.parseRoomResponse(res);
+  }
+
+  Future<ScrimSeriesDetailPayload> fetchSeriesDetail(
+    int seriesId, {
+    String? date,
+    String period = 'all',
+    String? from,
+    String? to,
+  }) async {
+    final res = await ref.read(apiClientProvider).post(
+      ApiConstants.playerScrimsSeriesShow,
+      data: {
+        'scrim_series_id': seriesId,
+        if (date != null && date.isNotEmpty) 'date': date,
+        'period': period,
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+      },
+    );
+    final data = res['data'] as Map<String, dynamic>? ?? const {};
+    return PlayerScrimParser.parseSeriesDetail(data);
+  }
+
+  Future<List<ScrimStandingRowEntity>> fetchSeriesStandings(
+    int seriesId, {
+    String period = 'all',
+    String? from,
+    String? to,
+  }) async {
+    final res = await ref.read(apiClientProvider).post(
+      ApiConstants.playerScrimsSeriesStandings,
+      data: {
+        'scrim_series_id': seriesId,
+        'period': period,
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+      },
+    );
+    final data = res['data'] as Map<String, dynamic>? ?? const {};
+    return PlayerScrimParser.parseCumulativeStandings(data);
+  }
+
+  Future<(bool ok, String message, ScrimPollEntity? poll)> votePoll({
+    required int seriesId,
+    required int pollId,
+    required List<int> optionIds,
+  }) async {
+    try {
+      final res = await ref.read(apiClientProvider).post(
+        ApiConstants.playerScrimsPollsVote,
+        data: {
+          'scrim_series_id': seriesId,
+          'poll_id': pollId,
+          'option_ids': optionIds,
+        },
+      );
+      final raw = res['data'];
+      final poll = raw is Map
+          ? PlayerScrimParser.parsePoll(Map<String, dynamic>.from(raw))
+          : null;
+      return (
+        true,
+        res['message'] as String? ?? 'Your vote has been recorded!',
+        poll,
+      );
+    } on ApiException catch (e) {
+      return (false, e.message, null);
+    } catch (_) {
+      return (false, 'Could not record vote. Please try again.', null);
+    }
+  }
+
+  Future<(bool ok, String message)> submitMatchProof({
+    required int matchId,
+    required int teamId,
+    required String type, // 'proof' | 'dispute'
+    int? claimedRank,
+    int? claimedKills,
+    String? reason,
+    required List<String> imagePaths,
+  }) async {
+    state = state.copyWith(isMutating: true);
+    try {
+      final files = <MultipartFile>[];
+      for (final path in imagePaths) {
+        files.add(await MultipartFile.fromFile(path));
+      }
+      final form = FormData.fromMap({
+        'match_id': matchId,
+        'team_id': teamId,
+        'type': type,
+        if (claimedRank != null) 'claimed_rank': claimedRank,
+        if (claimedKills != null) 'claimed_kills': claimedKills,
+        if (reason != null && reason.trim().isNotEmpty)
+          'reason': reason.trim(),
+        'images[]': files,
+      });
+      final res = await ref.read(apiClientProvider).post(
+            ApiConstants.playerMatchesSubmissions,
+            data: form,
+          );
+      state = state.copyWith(isMutating: false);
+      return (
+        true,
+        res['message'] as String? ?? 'Proof submitted successfully!',
+      );
+    } on ApiException catch (e) {
+      state = state.copyWith(isMutating: false);
+      final msg =
+          e.fieldErrors.isNotEmpty ? e.fieldErrors.values.first : e.message;
+      return (false, msg);
+    } catch (_) {
+      state = state.copyWith(isMutating: false);
+      return (false, 'Failed to submit proof. Please try again.');
+    }
   }
 }
 

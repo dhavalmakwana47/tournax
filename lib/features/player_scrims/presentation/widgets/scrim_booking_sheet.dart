@@ -109,7 +109,7 @@ class _ScrimBookingSheetBodyState
       _mode = 1;
     }
 
-    final gp = widget.overview.gameProfiles.firstOrNull;
+    final gp = _matchGameProfile();
     _rows.add(
       _PlayerRow(
         name: gp?.inGameName ?? '',
@@ -117,6 +117,25 @@ class _ScrimBookingSheetBodyState
         role: gp?.preferredRole ?? _roles.first.value,
       ),
     );
+  }
+
+  SquadGameProfileEntity? _matchGameProfile() {
+    final profiles = widget.overview.gameProfiles;
+    if (profiles.isEmpty) return null;
+    if (widget.session.gameId != null) {
+      final byId = profiles
+          .where((p) => p.gameId == widget.session.gameId)
+          .firstOrNull;
+      if (byId != null) return byId;
+    }
+    final gameName = (widget.session.gameName ?? '').trim().toLowerCase();
+    if (gameName.isNotEmpty) {
+      final byName = profiles
+          .where((p) => p.gameName.trim().toLowerCase() == gameName)
+          .firstOrNull;
+      if (byName != null) return byName;
+    }
+    return profiles.first;
   }
 
   @override
@@ -230,12 +249,28 @@ class _ScrimBookingSheetBodyState
                       Text(
                         [
                           if (widget.session.sessionDate != null)
-                            widget.session.sessionDate!,
+                            PlayerScrimFormatters.chipDate(
+                              widget.session.sessionDate!,
+                            ),
                           if (widget.session.slotLabel != null)
                             widget.session.slotLabel!,
+                          if (PlayerScrimFormatters.timeRange(
+                            widget.session.slotStartTime ??
+                                widget.session.startsAt,
+                            widget.session.slotEndTime ??
+                                widget.session.endsAt,
+                          ).isNotEmpty)
+                            PlayerScrimFormatters.timeRange(
+                              widget.session.slotStartTime ??
+                                  widget.session.startsAt,
+                              widget.session.slotEndTime ??
+                                  widget.session.endsAt,
+                            ),
                           'Max $_maxPlayers players',
                         ].join(' • '),
                         style: AppTextStyles.bodySmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -387,6 +422,15 @@ class _ScrimBookingSheetBodyState
       itemCount: presets.length,
       itemBuilder: (_, i) {
         final p = presets[i];
+        final isEmptyPreset = p.playersCount <= 0;
+        final isTooLarge = p.playersCount > _maxPlayers;
+        final disabled = isMutating || isEmptyPreset || isTooLarge;
+        final warnText = isEmptyPreset
+            ? 'No players yet — edit preset in Squads first'
+            : (isTooLarge
+                ? 'Too many players (max $_maxPlayers allowed for this slot)'
+                : null);
+
         return Container(
           margin: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -394,9 +438,11 @@ class _ScrimBookingSheetBodyState
             color: AppColors.cardBackground,
             borderRadius: BorderRadius.circular(AppRadius.md),
             border: Border.all(
-              color: p.isDefault
-                  ? AppColors.primary.withValues(alpha: 0.45)
-                  : AppColors.cardBorder,
+              color: warnText != null
+                  ? AppColors.warning.withValues(alpha: 0.45)
+                  : (p.isDefault
+                      ? AppColors.primary.withValues(alpha: 0.45)
+                      : AppColors.cardBorder),
             ),
           ),
           child: Row(
@@ -408,16 +454,29 @@ class _ScrimBookingSheetBodyState
                     Text(
                       p.shortName != null ? '${p.name} (${p.shortName})' : p.name,
                       style: AppTextStyles.titleMedium,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     Text(
                       '${p.playersCount} player(s)${p.isDefault ? ' • Default' : ''}',
                       style: AppTextStyles.bodySmall,
                     ),
+                    if (warnText != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        warnText,
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.warning,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton(
-                onPressed: isMutating ? null : () => _submitPreset(p),
+                onPressed: disabled ? null : () => _submitPreset(p),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primary,
                   shape: RoundedRectangleBorder(
@@ -688,7 +747,7 @@ class _ScrimBookingSheetBodyState
                   ),
                   const SizedBox(height: AppSpacing.xs),
                   DropdownButtonFormField<String>(
-                    value: validRole,
+                    initialValue: validRole,
                     dropdownColor: AppColors.cardBackground,
                     decoration: const InputDecoration(labelText: 'Role *'),
                     items: _roles

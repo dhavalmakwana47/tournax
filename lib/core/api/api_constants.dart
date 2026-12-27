@@ -233,6 +233,10 @@ abstract final class ApiConstants {
   static const String playerStats = '/player/stats';
 
   static const String playerScrims = '/player/scrims';
+  static const String playerScrimsSeriesShow = '/player/scrims/series/show';
+  static const String playerScrimsSeriesStandings =
+      '/player/scrims/series/standings';
+  static const String playerScrimsPollsVote = '/player/scrims/polls/vote';
   static const String playerScrimsSessions = '/player/scrims/sessions';
   static const String playerScrimsBook = '/player/scrims/book';
   static const String playerScrimsBookings = '/player/scrims/bookings';
