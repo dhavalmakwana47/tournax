@@ -25,6 +25,14 @@ class TournamentModel {
     this.rules,
     this.createdAt,
     this.stages,
+    this.gameId,
+    this.gameName,
+    this.registeredTeamsCount,
+    this.stagesCount,
+    this.registrationIsOpen = false,
+    this.registrationLabel,
+    this.organizationName,
+    this.whatsappNumber,
   });
 
   final int id;
@@ -75,6 +83,16 @@ class TournamentModel {
   final String? createdAt;
 
   final TournamentStagesModel? stages;
+  final int? gameId;
+  final String? gameName;
+  final int? registeredTeamsCount;
+  final int? stagesCount;
+  final bool registrationIsOpen;
+  final String? registrationLabel;
+  final String? organizationName;
+
+  @JsonKey(name: 'whatsapp_number')
+  final String? whatsappNumber;
 
   factory TournamentModel.fromJson(Map<String, dynamic> json) =>
       _$TournamentModelFromJson(json);

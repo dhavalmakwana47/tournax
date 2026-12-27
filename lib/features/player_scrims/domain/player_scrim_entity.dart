@@ -45,6 +45,7 @@ class ScrimSeriesEntity extends Equatable {
     this.maxPlayersPerTeam = 4,
     this.openSessionsCount = 0,
     this.autoConfirm = false,
+    this.whatsappNumber,
     this.slots = const [],
   });
 
@@ -62,6 +63,7 @@ class ScrimSeriesEntity extends Equatable {
   final int maxPlayersPerTeam;
   final int openSessionsCount;
   final bool autoConfirm;
+  final String? whatsappNumber;
   final List<ScrimSlotTemplateEntity> slots;
 
   @override
@@ -80,6 +82,7 @@ class ScrimSeriesEntity extends Equatable {
         maxPlayersPerTeam,
         openSessionsCount,
         autoConfirm,
+        whatsappNumber,
         slots,
       ];
 }
@@ -415,6 +418,9 @@ class ScrimSessionEntity extends Equatable {
     this.gameName,
     this.slotLabel,
     this.maxPlayersPerTeam = 4,
+    this.whatsappNumber,
+    this.matchesCount = 0,
+    this.nextMatchLabel,
   });
 
   final int id;
@@ -440,6 +446,9 @@ class ScrimSessionEntity extends Equatable {
   final String? gameName;
   final String? slotLabel;
   final int maxPlayersPerTeam;
+  final String? whatsappNumber;
+  final int matchesCount;
+  final String? nextMatchLabel;
 
   double get fillRatio =>
       capacity <= 0 ? 0.0 : (confirmedCount / capacity).clamp(0.0, 1.0);
@@ -469,6 +478,9 @@ class ScrimSessionEntity extends Equatable {
         gameName,
         slotLabel,
         maxPlayersPerTeam,
+        whatsappNumber,
+        matchesCount,
+        nextMatchLabel,
       ];
 }
 
@@ -819,6 +831,7 @@ abstract final class PlayerScrimParser {
       maxPlayersPerTeam: _int(s['max_players_per_team'], 4),
       openSessionsCount: _int(s['open_sessions_count']),
       autoConfirm: _bool(s['auto_confirm_bookings']),
+      whatsappNumber: _str(s['whatsapp_number']),
       slots: _list(s['slots'])
           .map(
             (sl) => ScrimSlotTemplateEntity(
@@ -996,6 +1009,9 @@ abstract final class PlayerScrimParser {
           gameName: _str(gameMap?['name']),
           slotLabel: _str(slotMap?['label']),
           maxPlayersPerTeam: _int(seriesMap?['max_players_per_team'], 4),
+          whatsappNumber: _str(seriesMap?['whatsapp_number']),
+          matchesCount: _int(s['matches_count']),
+          nextMatchLabel: _str(s['next_match_label']),
         );
       })
       .toList();

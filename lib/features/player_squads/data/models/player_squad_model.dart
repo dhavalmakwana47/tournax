@@ -119,6 +119,7 @@ abstract final class PlayerSquadModel {
         .map(
           (p) => SquadPresetPlayerEntity(
             userId: _toIntOrNull(p['user_id']),
+            username: _toStringOrNull(p['username']),
             name: _toStringOrNull(p['name']) ?? '',
             gameUid: _toStringOrNull(p['game_uid']) ?? '',
             role: _toStringOrNull(p['role']) ?? 'fragger',
@@ -158,11 +159,30 @@ abstract final class PlayerSquadModel {
   }
 
   static SearchedPlayerEntity parseSearchedPlayer(Map<String, dynamic> json) {
+    final profilesRaw = json['game_profiles'];
+    final gameProfiles = profilesRaw is List
+        ? profilesRaw
+            .whereType<Map>()
+            .map((raw) {
+              final p = Map<String, dynamic>.from(raw);
+              return SearchedPlayerGameProfileEntity(
+                gameId: _toInt(p['game_id']),
+                gameName: _toStringOrNull(p['game_name']),
+                inGameName: _toStringOrNull(p['in_game_name']),
+                gameUid: _toStringOrNull(p['game_uid']),
+                preferredRole: _toStringOrNull(p['preferred_role']),
+              );
+            })
+            .toList()
+        : const <SearchedPlayerGameProfileEntity>[];
+
     return SearchedPlayerEntity(
       id: _toInt(json['id']),
       name: _toStringOrNull(json['name']) ?? '',
       username: _toStringOrNull(json['username']) ?? '',
       email: _toStringOrNull(json['email']),
+      avatar: _toStringOrNull(json['avatar']),
+      gameProfiles: gameProfiles,
     );
   }
 }

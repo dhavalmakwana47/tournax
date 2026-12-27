@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/di/providers.dart';
+import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_cached_network_image.dart';
+import '../../../../core/widgets/portal_ui.dart';
+import '../../../tournament/domain/entities/tournament_entity.dart';
 import '../../domain/entities/player_match_entity.dart';
 import '../controller/player_match_controller.dart';
 import '../widgets/proof_submission_sheet.dart';
@@ -22,16 +26,10 @@ class PlayerMatchDetailPage extends ConsumerWidget {
 
   void _copy(BuildContext context, String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$label copied',
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: AppColors.success,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
+    showPortalSnackBar(
+      context,
+      '$label copied',
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -45,9 +43,7 @@ class PlayerMatchDetailPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Match Details', style: AppTextStyles.titleMedium),
+        title: const Text('Match Details'),
       ),
       body: SafeArea(
         top: false,
@@ -55,35 +51,9 @@ class PlayerMatchDetailPage extends ConsumerWidget {
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    color: AppColors.error,
-                    size: 48,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    'Failed to load match details.',
-                    style: AppTextStyles.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  ElevatedButton(
-                    onPressed: () =>
-                        ref.invalidate(_matchDetailProvider(matchId)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                    ),
-                    child: const Text('Retry', style: AppTextStyles.labelLarge),
-                  ),
-                ],
-              ),
-            ),
+          error: (e, _) => PortalStateView.error(
+            message: 'Failed to load match details.',
+            onRetry: () => ref.invalidate(_matchDetailProvider(matchId)),
           ),
           data: (match) {
             final room = match.roomAccess;
@@ -104,9 +74,13 @@ class PlayerMatchDetailPage extends ConsumerWidget {
                   ref.invalidate(_matchDetailProvider(matchId)),
               color: AppColors.primary,
               backgroundColor: AppColors.cardBackground,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(AppSpacing.md),
+              child: ResponsivePageBody(
+                maxWidth: 920,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.all(
+                    PortalBreakpoints.horizontalPadding(context),
+                  ),
                 children: [
                   // Header card
                   Container(
@@ -150,11 +124,49 @@ class PlayerMatchDetailPage extends ConsumerWidget {
                           style: AppTextStyles.headlineMedium,
                         ),
                         if (match.tournamentName != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            match.tournamentName!,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textPrimary,
+                          const SizedBox(height: 4),
+                          InkWell(
+                            onTap: match.tournamentId != null
+                                ? () => context.pushNamed(
+                                      AppRoutes.playerTournamentDetail,
+                                      extra: TournamentEntity(
+                                        id: match.tournamentId!,
+                                        name: match.tournamentName!,
+                                        slug: '',
+                                        mode: match.tournamentMode ?? 'squad',
+                                        tournamentType: 'battle_royale',
+                                        status: 'published',
+                                        maxTeams: 0,
+                                        maxPlayersPerTeam: 4,
+                                        gameName: match.tournamentGame,
+                                      ),
+                                    )
+                                : null,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    match.tournamentName!,
+                                    style: AppTextStyles.bodyMedium.copyWith(
+                                      color: match.tournamentId != null
+                                          ? AppColors.primary
+                                          : AppColors.textPrimary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (match.tournamentId != null) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.open_in_new_rounded,
+                                    size: 14,
+                                    color: AppColors.primary,
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
                         ],
@@ -594,6 +606,7 @@ class PlayerMatchDetailPage extends ConsumerWidget {
                   ),
                   ],
                 ],
+                ),
               ),
             );
           },

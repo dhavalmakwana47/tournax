@@ -338,7 +338,7 @@ class _OrganizerScrimDetailPageState
                     value: 'generate',
                     child: _DetailMenuRow(
                       icon: Icons.auto_awesome_rounded,
-                      label: 'Generate 14d Slots',
+                      label: 'Generate 14d Lobbies',
                       color: AppColors.primary,
                     ),
                   ),
@@ -549,7 +549,7 @@ class _OrganizerScrimDetailPageState
               const SizedBox(width: 8),
               Expanded(
                 child: _MiniStat(
-                  label: 'Teams/Slot',
+                  label: 'Teams/Lobby',
                   value: '${series.maxTeamsPerSlot}',
                 ),
               ),
@@ -563,7 +563,7 @@ class _OrganizerScrimDetailPageState
               const SizedBox(width: 8),
               Expanded(
                 child: _MiniStat(
-                  label: 'Active Slots',
+                  label: 'Active Lobbies',
                   value: '${series.activeSlotsCount}/${series.slots.length}',
                 ),
               ),
@@ -792,11 +792,11 @@ class _OrganizerScrimDetailPageState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Slots by Date',
+                    'Lobbies by Date',
                     style: AppTextStyles.titleMedium.copyWith(fontSize: 15),
                   ),
                   Text(
-                    'Tap any slot to manage Bookings, Matches & Standings',
+                    'Tap any lobby to manage Bookings, Matches & Standings',
                     style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -829,7 +829,7 @@ class _OrganizerScrimDetailPageState
                   color: AppColors.primary,
                 ),
                 label: Text(
-                  'Add Slot',
+                  'Add Lobby',
                   style: AppTextStyles.bodySmall.copyWith(
                     color: AppColors.primary,
                     fontWeight: FontWeight.w700,
@@ -931,12 +931,12 @@ class _OrganizerScrimDetailPageState
           ),
           const SizedBox(height: AppSpacing.md),
           const Text(
-            'No slots on this date',
+            'No lobbies on this date',
             style: AppTextStyles.titleMedium,
           ),
           const SizedBox(height: AppSpacing.xs),
           const Text(
-            'Pick another date with a green dot, or generate upcoming slots for the next 14 days.',
+            'Pick another date with a green dot, or generate upcoming lobbies for the next 14 days.',
             style: AppTextStyles.bodyMedium,
             textAlign: TextAlign.center,
           ),
@@ -983,9 +983,9 @@ class _SlotSummaryCard extends ConsumerWidget {
   Future<void> _onLock(BuildContext context, WidgetRef ref) async {
     final confirmed = await showScrimConfirmDialog(
       context,
-      title: 'Lock & Prepare Slot?',
+      title: 'Lock & Prepare Lobby?',
       message:
-          'Locking closes registration for "${session.slotLabel ?? 'this slot'}" and prepares lobbies/matches for confirmed teams.',
+          'Locking closes registration for "${session.slotLabel ?? 'this lobby'}" and prepares matches for confirmed teams.',
       confirmLabel: 'Lock & Prep',
       confirmColor: AppColors.warning,
       icon: Icons.lock_outline_rounded,
@@ -1025,7 +1025,7 @@ class _SlotSummaryCard extends ConsumerWidget {
       currentPointSystemId: session.pointsSystemId ?? series?.pointSystemId,
       contextLabel: session.slotLabel != null
           ? '${session.slotLabel} scoring rules'
-          : 'Slot scoring rules',
+          : 'Lobby scoring rules',
     );
     if (!context.mounted || res == null) return;
     showScrimSnackBar(context, res.message, isError: !res.ok);
@@ -1043,10 +1043,10 @@ class _SlotSummaryCard extends ConsumerWidget {
   Future<void> _onDeleteSlot(BuildContext context, WidgetRef ref) async {
     final confirmed = await showScrimConfirmDialog(
       context,
-      title: 'Delete ${session.slotLabel ?? 'Slot'}?',
+      title: 'Delete ${session.slotLabel ?? 'Lobby'}?',
       message:
-          'This removes this slot and its scheduled matches. Slots with confirmed bookings cannot be deleted.',
-      confirmLabel: 'Delete Slot',
+          'This removes this lobby and its scheduled matches. Lobbies with confirmed bookings cannot be deleted.',
+      confirmLabel: 'Delete Lobby',
     );
     if (!confirmed || !context.mounted) return;
     final res = await ref
@@ -1114,7 +1114,7 @@ class _SlotSummaryCard extends ConsumerWidget {
                     const SizedBox(width: AppSpacing.sm + 2),
                     Expanded(
                       child: Text(
-                        s.slotLabel ?? 'Slot #${s.id}',
+                        s.slotLabel ?? 'Lobby #${s.id}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: AppTextStyles.titleMedium.copyWith(
@@ -1156,14 +1156,14 @@ class _SlotSummaryCard extends ConsumerWidget {
                             value: 'edit',
                             child: _DetailMenuRow(
                               icon: Icons.edit_calendar_rounded,
-                              label: 'Edit Slot',
+                              label: 'Edit Lobby',
                             ),
                           ),
                           PopupMenuItem(
                             value: 'points',
                             child: _DetailMenuRow(
                               icon: Icons.calculate_rounded,
-                              label: 'Slot Point System',
+                              label: 'Lobby Point System',
                               color: AppColors.accent,
                             ),
                           ),
@@ -1179,7 +1179,7 @@ class _SlotSummaryCard extends ConsumerWidget {
                             value: 'delete',
                             child: _DetailMenuRow(
                               icon: Icons.delete_outline_rounded,
-                              label: 'Delete Slot',
+                              label: 'Delete Lobby',
                               color: AppColors.error,
                             ),
                           ),
@@ -1256,7 +1256,7 @@ class _SlotSummaryCard extends ConsumerWidget {
                           );
                           showScrimSnackBar(
                             context,
-                            'Public slot leaderboard link copied!',
+                            'Public lobby leaderboard link copied!',
                           );
                         },
                         onLongPress: () async {
@@ -1433,7 +1433,7 @@ class _SlotSummaryCard extends ConsumerWidget {
                         ),
                         icon: const Icon(Icons.open_in_new_rounded, size: 16),
                         label: const Text(
-                          'Manage Slot',
+                          'Manage Lobby',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

@@ -8,6 +8,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/app_logger.dart';
 import '../../../../core/utils/app_state_reset.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/profile_entity.dart';
 import '../controller/profile_controller.dart';
 import '../widgets/delete_account_dialogs.dart';
@@ -64,25 +65,9 @@ class _ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 48),
-            const SizedBox(height: AppSpacing.md),
-            Text(message, style: AppTextStyles.bodyMedium, textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.lg),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-            ),
-          ],
-        ),
-      ),
+    return PortalStateView.error(
+      message: message,
+      onRetry: onRetry,
     );
   }
 }
@@ -94,35 +79,145 @@ class _ProfileContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _ProfileHeader(profile: profile),
-          const SizedBox(height: AppSpacing.xl),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Account Details', style: AppTextStyles.headlineMedium),
-              TextButton.icon(
+    final hPad = PortalBreakpoints.horizontalPadding(context);
+
+    return ResponsivePageBody(
+      maxWidth: 720,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, AppSpacing.xl),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ProfileHeader(profile: profile),
+            const SizedBox(height: AppSpacing.lg),
+            PortalSectionHeader(
+              title: 'Account Details',
+              icon: Icons.person_outline_rounded,
+              trailing: TextButton.icon(
                 onPressed: () => context.pushNamed(
                   AppRoutes.editProfile,
                   extra: profile,
                 ),
-                icon: const Icon(Icons.edit_outlined, size: 16, color: AppColors.primary),
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  size: 16,
+                  color: AppColors.primary,
+                ),
                 label: const Text('Edit', style: AppTextStyles.link),
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
-            ],
+            ),
+            _InfoCard(profile: profile),
+            const SizedBox(height: AppSpacing.lg),
+            const PortalSectionHeader(
+              title: 'Settings & Support',
+              icon: Icons.tune_rounded,
+            ),
+            const _QuickLinksCard(),
+            const SizedBox(height: AppSpacing.lg),
+            const _LogoutSection(),
+            const SizedBox(height: AppSpacing.sm + 4),
+            _DeleteAccountSection(email: profile.email),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickLinksCard extends StatelessWidget {
+  const _QuickLinksCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        children: [
+          _QuickLinkTile(
+            icon: Icons.settings_outlined,
+            color: AppColors.primary,
+            title: 'Settings',
+            subtitle: 'Preferences, language & account',
+            onTap: () => context.pushNamed(AppRoutes.settings),
           ),
-          const SizedBox(height: AppSpacing.md),
-          _InfoCard(profile: profile),
-          const SizedBox(height: AppSpacing.xl),
-          const _LogoutSection(),
-          const SizedBox(height: AppSpacing.md),
-          _DeleteAccountSection(email: profile.email),
+          const Divider(color: AppColors.divider, height: 1),
+          _QuickLinkTile(
+            icon: Icons.lock_outline_rounded,
+            color: AppColors.draftStatus,
+            title: 'Change Password',
+            subtitle: 'Update your login password',
+            onTap: () => context.pushNamed(AppRoutes.changePassword),
+          ),
+          const Divider(color: AppColors.divider, height: 1),
+          _QuickLinkTile(
+            icon: Icons.help_outline_rounded,
+            color: AppColors.info,
+            title: 'Help & Support',
+            subtitle: 'FAQs and contact support',
+            onTap: () => context.pushNamed(AppRoutes.helpSupport),
+          ),
+          const Divider(color: AppColors.divider, height: 1),
+          _QuickLinkTile(
+            icon: Icons.info_outline_rounded,
+            color: AppColors.textSecondary,
+            title: 'About TournaX',
+            subtitle: 'Version 1.0.0 & legal links',
+            onTap: () => context.pushNamed(AppRoutes.aboutTournax),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuickLinkTile extends StatelessWidget {
+  const _QuickLinkTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: 2,
+      ),
+      leading: Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+        ),
+        child: Icon(icon, color: color, size: 18),
+      ),
+      title: Text(
+        title,
+        style: AppTextStyles.titleMedium.copyWith(fontSize: 14.5),
+      ),
+      subtitle: Text(subtitle, style: AppTextStyles.bodySmall),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: AppColors.textSecondary,
+        size: 20,
       ),
     );
   }
@@ -180,16 +275,17 @@ class _DeleteAccountSection extends ConsumerWidget {
             onPressed: () => showDeleteAccountFlow(context, ref, email),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.error,
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs + 2,
-              ),
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.full),
+                borderRadius: BorderRadius.circular(AppRadius.sm + 2),
               ),
             ),
-            child: const Text('Delete', style: AppTextStyles.labelLarge),
+            child: const Text(
+              'Delete',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -233,6 +329,37 @@ class _ProfileHeader extends StatelessWidget {
             Text('@${profile.username}', style: AppTextStyles.bodyMedium),
           const SizedBox(height: AppSpacing.sm),
           _RoleBadge(role: profile.role),
+          if (profile.username?.isNotEmpty == true &&
+              !profile.role.toLowerCase().contains('organizer')) ...[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: () => context.pushNamed(
+                AppRoutes.publicPlayerProfile,
+                extra: profile.username!,
+              ),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(
+                  color: AppColors.primary.withValues(alpha: 0.55),
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                ),
+              ),
+              icon: const Icon(
+                Icons.badge_outlined,
+                size: 16,
+                color: AppColors.primary,
+              ),
+              label: const Text(
+                'View My Public Profile',
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

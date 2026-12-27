@@ -23,6 +23,14 @@ class TournamentEntity extends Equatable {
     this.rules,
     this.createdAt,
     this.stages,
+    this.gameId,
+    this.gameName,
+    this.registeredTeamsCount,
+    this.stagesCount,
+    this.registrationIsOpen = false,
+    this.registrationLabel,
+    this.organizationName,
+    this.whatsappNumber,
   });
 
   final int id;
@@ -45,6 +53,14 @@ class TournamentEntity extends Equatable {
   final String? rules;
   final String? createdAt;
   final TournamentStagesEntity? stages;
+  final int? gameId;
+  final String? gameName;
+  final int? registeredTeamsCount;
+  final int? stagesCount;
+  final bool registrationIsOpen;
+  final String? registrationLabel;
+  final String? organizationName;
+  final String? whatsappNumber;
 
   @override
   List<Object?> get props => [
@@ -68,5 +84,13 @@ class TournamentEntity extends Equatable {
         rules,
         createdAt,
         stages,
+        gameId,
+        gameName,
+        registeredTeamsCount,
+        stagesCount,
+        registrationIsOpen,
+        registrationLabel,
+        organizationName,
+        whatsappNumber,
       ];
 }

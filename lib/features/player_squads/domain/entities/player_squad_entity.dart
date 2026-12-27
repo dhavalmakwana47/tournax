@@ -170,6 +170,7 @@ class SquadTeamEntity extends Equatable {
 class SquadPresetPlayerEntity extends Equatable {
   const SquadPresetPlayerEntity({
     this.userId,
+    this.username,
     required this.name,
     required this.gameUid,
     this.role = 'fragger',
@@ -177,6 +178,7 @@ class SquadPresetPlayerEntity extends Equatable {
   });
 
   final int? userId;
+  final String? username;
   final String name;
   final String gameUid;
   final String role;
@@ -192,7 +194,7 @@ class SquadPresetPlayerEntity extends Equatable {
       };
 
   @override
-  List<Object?> get props => [userId, name, gameUid, role, country];
+  List<Object?> get props => [userId, username, name, gameUid, role, country];
 }
 
 class SquadPresetEntity extends Equatable {
@@ -244,21 +246,60 @@ class SquadPresetEntity extends Equatable {
       ];
 }
 
+class SearchedPlayerGameProfileEntity extends Equatable {
+  const SearchedPlayerGameProfileEntity({
+    required this.gameId,
+    this.gameName,
+    this.inGameName,
+    this.gameUid,
+    this.preferredRole,
+  });
+
+  final int gameId;
+  final String? gameName;
+  final String? inGameName;
+  final String? gameUid;
+  final String? preferredRole;
+
+  @override
+  List<Object?> get props => [
+        gameId,
+        gameName,
+        inGameName,
+        gameUid,
+        preferredRole,
+      ];
+}
+
 class SearchedPlayerEntity extends Equatable {
   const SearchedPlayerEntity({
     required this.id,
     required this.name,
     required this.username,
     this.email,
+    this.avatar,
+    this.gameProfiles = const [],
   });
 
   final int id;
   final String name;
   final String username;
   final String? email;
+  final String? avatar;
+  final List<SearchedPlayerGameProfileEntity> gameProfiles;
+
+  SearchedPlayerGameProfileEntity? profileForGame(int? gameId) {
+    if (gameProfiles.isEmpty) return null;
+    if (gameId != null && gameId > 0) {
+      for (final p in gameProfiles) {
+        if (p.gameId == gameId) return p;
+      }
+    }
+    return gameProfiles.first;
+  }
 
   @override
-  List<Object?> get props => [id, name, username, email];
+  List<Object?> get props => [id, name, username, email, avatar, gameProfiles];
 }
 
 class PlayerSquadsOverviewEntity extends Equatable {

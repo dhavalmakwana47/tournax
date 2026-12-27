@@ -119,6 +119,7 @@ class TournamentRepositoryImpl implements TournamentRepository {
         leaderboardType: m.leaderboardType,
         rules: m.rules,
         createdAt: m.createdAt,
+        whatsappNumber: m.whatsappNumber,
         stages: m.stages != null
             ? TournamentStagesEntity(
                 total: m.stages!.total,

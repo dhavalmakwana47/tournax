@@ -20,6 +20,7 @@ class ParticipationCountsEntity extends Equatable {
 class ParticipationPlayerEntity extends Equatable {
   const ParticipationPlayerEntity({
     this.userId,
+    this.username,
     required this.name,
     this.gameUid,
     this.role = 'fragger',
@@ -27,6 +28,7 @@ class ParticipationPlayerEntity extends Equatable {
   });
 
   final int? userId;
+  final String? username;
   final String name;
   final String? gameUid;
   final String role;
@@ -43,7 +45,7 @@ class ParticipationPlayerEntity extends Equatable {
       };
 
   @override
-  List<Object?> get props => [userId, name, gameUid, role, country];
+  List<Object?> get props => [userId, username, name, gameUid, role, country];
 }
 
 class ParticipationRequestEntity extends Equatable {
@@ -262,6 +264,8 @@ class RegistrationFormEntity extends Equatable {
     required this.tournamentId,
     required this.tournamentName,
     this.tournamentSlug,
+    this.whatsappNumber,
+    this.gameId,
     this.game,
     this.mode,
     this.status,
@@ -276,6 +280,8 @@ class RegistrationFormEntity extends Equatable {
   final int tournamentId;
   final String tournamentName;
   final String? tournamentSlug;
+  final String? whatsappNumber;
+  final int? gameId;
   final String? game;
   final String? mode;
   final String? status;
@@ -291,6 +297,8 @@ class RegistrationFormEntity extends Equatable {
         tournamentId,
         tournamentName,
         tournamentSlug,
+        whatsappNumber,
+        gameId,
         game,
         mode,
         status,

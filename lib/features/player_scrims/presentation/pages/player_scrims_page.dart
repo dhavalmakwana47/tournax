@@ -5,14 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/whatsapp_helper.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/player_scrim_entity.dart';
 import '../controller/player_scrim_controller.dart';
 import '../widgets/player_scrim_sheets.dart';
 import '../widgets/scrim_booking_sheet.dart';
+import 'player_scrim_lobby_detail_page.dart';
 import 'player_scrim_series_detail_page.dart';
 
 class PlayerScrimsPage extends ConsumerStatefulWidget {
-  const PlayerScrimsPage({super.key});
+  const PlayerScrimsPage({super.key, this.embedded = false});
+
+  final bool embedded;
 
   @override
   ConsumerState<PlayerScrimsPage> createState() => _PlayerScrimsPageState();
@@ -84,16 +89,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
   }
 
   void _snack(String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showPortalSnackBar(context, msg, isError: isError);
   }
 
   void _openSeriesDetail(int seriesId, {String? name}) {
@@ -107,6 +103,22 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
     );
   }
 
+  void _openLobbyDetail(
+    int sessionId, {
+    String? lobbyTitle,
+    String? seriesName,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlayerScrimLobbyDetailPage(
+          sessionId: sessionId,
+          initialTitle: lobbyTitle,
+          seriesName: seriesName,
+        ),
+      ),
+    );
+  }
+
   Future<void> _showBookSheet(ScrimSessionEntity session) async {
     final result = await showScrimBookingSheet(
       context,
@@ -115,12 +127,154 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
     );
     if (!mounted || result == null) return;
     _snack(result.$2, isError: !result.$1);
+    if (result.$1 &&
+        session.whatsappNumber != null &&
+        session.whatsappNumber!.isNotEmpty) {
+      final refMatch = RegExp(r'SX-[A-Z0-9]+').firstMatch(result.$2.toUpperCase());
+      final msg = WhatsAppHelper.buildSubmittedMessage(
+        eventType: 'scrim',
+        eventName: session.seriesName ?? 'Scrim',
+        teamName: 'My Squad',
+        lobbyLabel: session.slotLabel,
+        referenceCode: refMatch?.group(0) ?? 'Submitted',
+      );
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppColors.cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            side: const BorderSide(color: AppColors.cardBorder),
+          ),
+          title: const Text('Inform Organizer?', style: AppTextStyles.titleMedium),
+          content: const Text(
+            'Notify the organizer on WhatsApp that your squad booking is submitted.',
+            style: AppTextStyles.bodySmall,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                WhatsAppHelper.copyMessage(context, msg);
+                Navigator.of(ctx).pop();
+              },
+              child: const Text('Copy Msg', style: AppTextStyles.link),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(ctx).pop();
+                WhatsAppHelper.openChat(
+                  context,
+                  whatsappDigits: session.whatsappNumber!,
+                  message: msg,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+              ),
+              icon: const WhatsAppIcon(size: 16),
+              label: const Text('WhatsApp'),
+            ),
+          ],
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(playerScrimControllerProvider);
     final notifier = ref.read(playerScrimControllerProvider.notifier);
+
+    final hPad = PortalBreakpoints.horizontalPadding(context);
+    final content = Column(
+      children: [
+        Container(
+          width: double.infinity,
+          color: AppColors.surface,
+          child: ResponsivePageBody(
+            maxWidth: 1080,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(hPad, AppSpacing.sm, hPad, AppSpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        border: Border.all(color: AppColors.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _TabPill(
+                              label: 'Lobbies (${state.sessions.length})',
+                              selected: state.selectedTab == 0,
+                              onTap: () => notifier.selectTab(0),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: _TabPill(
+                              label:
+                                  'Bookings (${state.bookingCounts.all > 0 ? state.bookingCounts.all : state.bookings.length})',
+                              selected: state.selectedTab == 1,
+                              onTap: () => notifier.selectTab(1),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: _TabPill(
+                              label: 'Series (${state.series.length})',
+                              selected: state.selectedTab == 2,
+                              onTap: () => notifier.selectTab(2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (widget.embedded) ...[
+                    const SizedBox(width: 6),
+                    IconButton(
+                      onPressed: () =>
+                          showPlayerScrimLookupSheet(context, ref: ref),
+                      tooltip: 'Track booking by code',
+                      visualDensity: VisualDensity.compact,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+                        side: BorderSide(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.qr_code_scanner_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => notifier.fetchAll(refresh: true),
+            color: AppColors.primary,
+            backgroundColor: AppColors.cardBackground,
+            child: _buildBody(state),
+          ),
+        ),
+      ],
+    );
+
+    if (widget.embedded) {
+      return content;
+    }
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -139,55 +293,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            Container(
-              color: AppColors.surface,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.sm + 2,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TabPill(
-                      label: 'Slots (${state.sessions.length})',
-                      selected: state.selectedTab == 0,
-                      onTap: () => notifier.selectTab(0),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs + 2),
-                  Expanded(
-                    child: _TabPill(
-                      label:
-                          'Bookings (${state.bookingCounts.all > 0 ? state.bookingCounts.all : state.bookings.length})',
-                      selected: state.selectedTab == 1,
-                      onTap: () => notifier.selectTab(1),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs + 2),
-                  Expanded(
-                    child: _TabPill(
-                      label: 'Series (${state.series.length})',
-                      selected: state.selectedTab == 2,
-                      onTap: () => notifier.selectTab(2),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: () => notifier.fetchAll(refresh: true),
-                color: AppColors.primary,
-                backgroundColor: AppColors.cardBackground,
-                child: _buildBody(state),
-              ),
-            ),
-          ],
-        ),
+        child: content,
       ),
     );
   }
@@ -203,36 +309,11 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
     }
 
     if (state.errorMessage != null && state.series.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                color: AppColors.error,
-                size: 48,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                state.errorMessage!,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ElevatedButton(
-                onPressed: () => ref
-                    .read(playerScrimControllerProvider.notifier)
-                    .fetchAll(refresh: true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                ),
-                child: const Text('Retry', style: AppTextStyles.labelLarge),
-              ),
-            ],
-          ),
-        ),
+      return PortalStateView.error(
+        message: state.errorMessage!,
+        onRetry: () => ref
+            .read(playerScrimControllerProvider.notifier)
+            .fetchAll(refresh: true),
       );
     }
 
@@ -248,18 +329,23 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final days = List.generate(4, (i) => today.add(Duration(days: i)));
+    final hPad = PortalBreakpoints.horizontalPadding(context);
 
     return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.sm + 4,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider, width: 1),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: ResponsivePageBody(
+        maxWidth: 1080,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.sm + 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           TextField(
             controller: _searchCtrl,
             onChanged: _onSearchChanged,
@@ -371,34 +457,87 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                       color: AppColors.primary,
                     ),
                   ),
-                  if (state.selectedSeriesId != null) ...[
-                    const SizedBox(width: 6),
-                    InputChip(
-                      label: Text(
-                        state.series
-                                .where((x) => x.id == state.selectedSeriesId)
-                                .firstOrNull
-                                ?.name ??
-                            'Series',
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      onDeleted: () => notifier.filterBySeries(null),
-                      deleteIconColor: AppColors.primary,
-                      backgroundColor:
-                          AppColors.primary.withValues(alpha: 0.14),
-                      side: BorderSide(
-                        color: AppColors.primary.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
+            if (state.selectedSeriesId != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.filter_list_rounded,
+                      size: 15,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Series: ${state.series.where((x) => x.id == state.selectedSeriesId).firstOrNull?.name ?? '#${state.selectedSeriesId}'}',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () => notifier.filterBySeries(null),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.cardBackground,
+                          borderRadius: BorderRadius.circular(AppRadius.full),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.close_rounded,
+                              size: 13,
+                              color: AppColors.primary,
+                            ),
+                            SizedBox(width: 3),
+                            Text(
+                              'Reset',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ],
+          ),
+        ),
       ),
     );
   }
@@ -414,13 +553,22 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
           Expanded(
             child: _EmptyStateBox(
               icon: Icons.event_busy_rounded,
-              message: state.selectedDate != null
-                  ? 'No open scrim slots on this date.'
-                  : 'No open scrim slots match your filters.',
-              actionLabel:
-                  state.selectedDate != null ? 'View All Upcoming' : 'Reset Filters',
+              message: state.selectedSeriesId != null
+                  ? (state.selectedDate != null
+                      ? 'No open lobbies for this series on the selected date.'
+                      : 'No open lobbies found for this series.')
+                  : (state.selectedDate != null
+                      ? 'No open scrim lobbies on this date.'
+                      : 'No open scrim lobbies match your filters.'),
+              actionLabel: state.selectedSeriesId != null
+                  ? 'Clear Series Filter'
+                  : (state.selectedDate != null
+                      ? 'View All Upcoming'
+                      : 'Reset Filters'),
               onAction: () {
-                if (state.selectedDate != null) {
+                if (state.selectedSeriesId != null) {
+                  notifier.filterBySeries(null);
+                } else if (state.selectedDate != null) {
                   notifier.selectDate(null);
                 } else {
                   _searchCtrl.clear();
@@ -437,12 +585,16 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
       children: [
         header,
         Expanded(
-          child: ListView.builder(
-            controller: _sessionsScrollCtrl,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            itemCount:
-                state.sessions.length + (state.isLoadingMoreSessions ? 1 : 0),
+          child: ResponsivePageBody(
+            maxWidth: 1080,
+            child: ListView.builder(
+              controller: _sessionsScrollCtrl,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.all(
+                PortalBreakpoints.horizontalPadding(context),
+              ),
+              itemCount:
+                  state.sessions.length + (state.isLoadingMoreSessions ? 1 : 0),
             itemBuilder: (_, i) {
               if (i >= state.sessions.length) {
                 return const Padding(
@@ -507,7 +659,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                                       name: s.seriesName,
                                     ),
                             child: Text(
-                              s.seriesName ?? 'Scrim Slot',
+                              s.seriesName ?? 'Scrim Lobby',
                               style: AppTextStyles.titleMedium.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
@@ -551,6 +703,14 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                           PlayerScrimChip(
                             icon: Icons.sports_esports_outlined,
                             label: s.gameName!,
+                          ),
+                        if (s.matchesCount > 0)
+                          PlayerScrimChip(
+                            icon: Icons.sports_score_rounded,
+                            label: s.nextMatchLabel != null
+                                ? '${s.matchesCount}M • ${s.nextMatchLabel}'
+                                : '${s.matchesCount} match(es)',
+                            color: AppColors.primary,
                           ),
                         if (s.bookingClosesAt != null && s.isBookable)
                           PlayerScrimChip(
@@ -605,25 +765,24 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                     const SizedBox(height: AppSpacing.sm + 2),
                     Row(
                       children: [
-                        if (s.seriesId != null) ...[
-                          OutlinedButton(
-                            onPressed: () => _openSeriesDetail(
-                              s.seriesId!,
-                              name: s.seriesName,
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(
-                                color: AppColors.cardBorder,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.full),
-                              ),
-                            ),
-                            child: const Text('Details'),
+                        OutlinedButton(
+                          onPressed: () => _openLobbyDetail(
+                            s.id,
+                            lobbyTitle: s.slotLabel,
+                            seriesName: s.seriesName,
                           ),
-                          const SizedBox(width: 8),
-                        ],
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(
+                              color: AppColors.cardBorder,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.full),
+                            ),
+                          ),
+                          child: const Text('Lobby Details'),
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: ElevatedButton(
                             onPressed: canBook ? () => _showBookSheet(s) : null,
@@ -638,9 +797,9 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                               hasBooked
                                   ? 'Already ${myBooking.status == 'confirmed' ? 'Confirmed' : 'Booked'}'
                                   : (s.isFull
-                                      ? 'Slot Full'
+                                      ? 'Lobby Full'
                                       : (s.isBookable
-                                          ? 'Book Slot'
+                                          ? 'Book Lobby'
                                           : 'Booking Opens Soon')),
                               style: AppTextStyles.labelLarge,
                             ),
@@ -653,6 +812,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
               );
             },
           ),
+          ),
         ),
       ],
     );
@@ -661,54 +821,61 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
   Widget _buildBookingsTab(PlayerScrimState state) {
     final notifier = ref.read(playerScrimControllerProvider.notifier);
     final c = state.bookingCounts;
+    final hPad = PortalBreakpoints.horizontalPadding(context);
     final filterBar = Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        0,
-        AppSpacing.md,
-        AppSpacing.sm + 4,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider, width: 1),
+        ),
       ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            _FilterChip(
-              label: 'All (${c.all})',
-              selected: state.selectedBookingStatus == 'all',
-              onTap: () => notifier.selectBookingStatus('all'),
+      child: ResponsivePageBody(
+        maxWidth: 1080,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, AppSpacing.sm + 4),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _FilterChip(
+                  label: 'All (${c.all})',
+                  selected: state.selectedBookingStatus == 'all',
+                  onTap: () => notifier.selectBookingStatus('all'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Pending (${c.pending})',
+                  selected: state.selectedBookingStatus == 'pending',
+                  onTap: () => notifier.selectBookingStatus('pending'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Confirmed (${c.confirmed})',
+                  selected: state.selectedBookingStatus == 'confirmed',
+                  onTap: () => notifier.selectBookingStatus('confirmed'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Waitlisted (${c.waitlisted})',
+                  selected: state.selectedBookingStatus == 'waitlisted',
+                  onTap: () => notifier.selectBookingStatus('waitlisted'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Rejected (${c.rejected})',
+                  selected: state.selectedBookingStatus == 'rejected',
+                  onTap: () => notifier.selectBookingStatus('rejected'),
+                ),
+                const SizedBox(width: 6),
+                _FilterChip(
+                  label: 'Cancelled (${c.cancelled})',
+                  selected: state.selectedBookingStatus == 'cancelled',
+                  onTap: () => notifier.selectBookingStatus('cancelled'),
+                ),
+              ],
             ),
-            const SizedBox(width: 6),
-            _FilterChip(
-              label: 'Pending (${c.pending})',
-              selected: state.selectedBookingStatus == 'pending',
-              onTap: () => notifier.selectBookingStatus('pending'),
-            ),
-            const SizedBox(width: 6),
-            _FilterChip(
-              label: 'Confirmed (${c.confirmed})',
-              selected: state.selectedBookingStatus == 'confirmed',
-              onTap: () => notifier.selectBookingStatus('confirmed'),
-            ),
-            const SizedBox(width: 6),
-            _FilterChip(
-              label: 'Waitlisted (${c.waitlisted})',
-              selected: state.selectedBookingStatus == 'waitlisted',
-              onTap: () => notifier.selectBookingStatus('waitlisted'),
-            ),
-            const SizedBox(width: 6),
-            _FilterChip(
-              label: 'Rejected (${c.rejected})',
-              selected: state.selectedBookingStatus == 'rejected',
-              onTap: () => notifier.selectBookingStatus('rejected'),
-            ),
-            const SizedBox(width: 6),
-            _FilterChip(
-              label: 'Cancelled (${c.cancelled})',
-              selected: state.selectedBookingStatus == 'cancelled',
-              onTap: () => notifier.selectBookingStatus('cancelled'),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -723,7 +890,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
               message: state.selectedBookingStatus == 'all'
                   ? 'You have no scrim bookings yet.'
                   : 'No ${state.selectedBookingStatus} bookings found.',
-              actionLabel: 'Browse Open Slots',
+              actionLabel: 'Browse Open Lobbies',
               onAction: () => notifier.selectTab(0),
             ),
           ),
@@ -735,12 +902,16 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
       children: [
         filterBar,
         Expanded(
-          child: ListView.builder(
-            controller: _bookingsScrollCtrl,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            itemCount:
-                state.bookings.length + (state.isLoadingMoreBookings ? 1 : 0),
+          child: ResponsivePageBody(
+            maxWidth: 1080,
+            child: ListView.builder(
+              controller: _bookingsScrollCtrl,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.all(
+                PortalBreakpoints.horizontalPadding(context),
+              ),
+              itemCount:
+                  state.bookings.length + (state.isLoadingMoreBookings ? 1 : 0),
             itemBuilder: (_, i) {
               if (i >= state.bookings.length) {
                 return const Padding(
@@ -939,7 +1110,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                               ref: ref,
                               sessionId: b.sessionId!,
                               title:
-                                  '${b.slotLabel ?? b.seriesName ?? 'Slot'} Standings',
+                                  '${b.slotLabel ?? b.seriesName ?? 'Lobby'} Standings',
                             ),
                             icon: const Icon(
                               Icons.leaderboard_rounded,
@@ -950,6 +1121,20 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                               'Standings',
                               style: AppTextStyles.bodySmall,
                             ),
+                          ),
+                        if (b.sessionId != null)
+                          TextButton.icon(
+                            onPressed: () => _openLobbyDetail(
+                              b.sessionId!,
+                              lobbyTitle: b.slotLabel,
+                              seriesName: b.seriesName,
+                            ),
+                            icon: const Icon(
+                              Icons.schedule_rounded,
+                              size: 15,
+                              color: AppColors.accent,
+                            ),
+                            label: const Text('Lobby Details'),
                           ),
                         if (b.seriesId != null)
                           TextButton(
@@ -987,6 +1172,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
               );
             },
           ),
+          ),
         ),
       ],
     );
@@ -1019,10 +1205,14 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
       children: [
         header,
         Expanded(
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.md),
-            itemCount: state.series.length,
+          child: ResponsivePageBody(
+            maxWidth: 1080,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.all(
+                PortalBreakpoints.horizontalPadding(context),
+              ),
+              itemCount: state.series.length,
             itemBuilder: (_, i) {
               final s = state.series[i];
               return Container(
@@ -1135,7 +1325,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                           Row(
                             children: [
                               Text(
-                                '${s.matchesPerSession} matches/slot',
+                                '${s.matchesPerSession} matches/lobby',
                                 style: AppTextStyles.bodySmall,
                               ),
                               const Spacer(),
@@ -1147,7 +1337,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                                   size: 15,
                                   color: AppColors.primary,
                                 ),
-                                label: const Text('Open Slots'),
+                                label: const Text('Open Lobbies'),
                               ),
                             ],
                           ),
@@ -1158,6 +1348,7 @@ class _PlayerScrimsPageState extends ConsumerState<PlayerScrimsPage> {
                 ),
               );
             },
+          ),
           ),
         ),
       ],
@@ -1219,23 +1410,22 @@ class _TabPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         decoration: BoxDecoration(
-          color: selected ? AppColors.primary : AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: selected ? AppColors.primary : AppColors.divider,
-          ),
+          color: selected ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm + 1),
         ),
         child: Text(
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+            color: selected ? Colors.white : AppColors.textSecondary,
           ),
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
       ),

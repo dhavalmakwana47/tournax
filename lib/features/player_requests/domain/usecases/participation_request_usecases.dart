@@ -8,8 +8,9 @@ class GetParticipationRequestsUseCase {
   Future<ParticipationTrackerEntity> call({
     String status = 'all',
     int page = 1,
+    String? search,
   }) =>
-      _repository.getRequests(status: status, page: page);
+      _repository.getRequests(status: status, page: page, search: search);
 }
 
 class GetRegistrationFormUseCase {
@@ -33,7 +34,7 @@ class LookupParticipationRequestUseCase {
   final ParticipationRequestRepository _repository;
 
   Future<ParticipationLookupResultEntity> call({
-    required int tournamentId,
+    int? tournamentId,
     required String referenceCode,
   }) =>
       _repository.lookupByCode(

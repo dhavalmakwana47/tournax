@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/player_dashboard_entity.dart';
 
 class NextMatchCard extends StatelessWidget {
@@ -12,20 +13,10 @@ class NextMatchCard extends StatelessWidget {
 
   void _copy(BuildContext context, String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$label copied',
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: AppColors.success,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
-        margin: const EdgeInsets.all(AppSpacing.md),
-      ),
+    showPortalSnackBar(
+      context,
+      '$label copied',
+      duration: const Duration(seconds: 2),
     );
   }
 
@@ -34,6 +25,7 @@ class NextMatchCard extends StatelessWidget {
     final room = match.roomAccess;
     final isLive = (match.status ?? '').toLowerCase() == 'live';
     final statusColor = isLive ? AppColors.liveStatus : AppColors.upcomingStatus;
+    final accentColor = isLive ? AppColors.liveStatus : AppColors.primary;
 
     final metaParts = <String>[
       if (match.stageName != null) match.stageName!,
@@ -44,19 +36,10 @@ class NextMatchCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.cardBackground,
-            (isLive ? AppColors.liveStatus : AppColors.primary)
-                .withValues(alpha: 0.12),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: (isLive ? AppColors.liveStatus : AppColors.primary)
-              .withValues(alpha: 0.4),
+          color: accentColor.withValues(alpha: 0.42),
         ),
       ),
       child: Column(

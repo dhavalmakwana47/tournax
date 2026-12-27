@@ -337,11 +337,11 @@ class _PodiumTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 1.2),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -408,7 +408,7 @@ Future<void> showPlayerScrimStandingsSheet(
   BuildContext context, {
   required WidgetRef ref,
   required int sessionId,
-  String title = 'Slot Standings',
+  String title = 'Lobby Standings',
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -464,7 +464,7 @@ class _SlotStandingsBodyState extends ConsumerState<_SlotStandingsBody> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'Could not load slot standings.';
+        _error = 'Could not load lobby standings.';
       });
     }
   }
@@ -518,7 +518,7 @@ class _SlotStandingsBodyState extends ConsumerState<_SlotStandingsBody> {
                           child: Padding(
                             padding: EdgeInsets.all(AppSpacing.xl),
                             child: Text(
-                              'No standings published for this slot yet.',
+                              'No standings published for this lobby yet.',
                               style: AppTextStyles.bodyMedium,
                               textAlign: TextAlign.center,
                             ),
@@ -801,7 +801,8 @@ class _RoomSheetBodyState extends ConsumerState<_RoomSheetBody> {
                                         ),
                                       ],
                                     ),
-                                    if (m.map != null ||
+                                    if (m.status != null ||
+                                        m.map != null ||
                                         m.scheduledAt != null ||
                                         m.roomPublishedAt != null) ...[
                                       const SizedBox(height: 6),
@@ -809,6 +810,20 @@ class _RoomSheetBodyState extends ConsumerState<_RoomSheetBody> {
                                         spacing: 6,
                                         runSpacing: 6,
                                         children: [
+                                          if (m.status != null &&
+                                              m.status!.isNotEmpty)
+                                            PlayerScrimChip(
+                                              icon: Icons.flag_outlined,
+                                              label: m.status!.toUpperCase(),
+                                              color: m.status!.toLowerCase() ==
+                                                      'live'
+                                                  ? AppColors.liveStatus
+                                                  : (m.status!.toLowerCase() ==
+                                                          'completed'
+                                                      ? AppColors.success
+                                                      : AppColors
+                                                          .upcomingStatus),
+                                            ),
                                           if (m.map != null &&
                                               m.map!.isNotEmpty)
                                             PlayerScrimChip(

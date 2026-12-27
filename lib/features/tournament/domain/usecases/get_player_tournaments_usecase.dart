@@ -12,12 +12,16 @@ class GetPlayerTournamentsUseCase {
     int perPage = 15,
     String? status,
     String? search,
+    int? gameId,
+    bool? registrationOpen,
   }) {
     return _repository.getPublicTournaments(
       page: page,
       perPage: perPage,
       status: status,
       search: search,
+      gameId: gameId,
+      registrationOpen: registrationOpen,
     );
   }
 }

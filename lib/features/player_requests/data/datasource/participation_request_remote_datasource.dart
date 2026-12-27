@@ -9,6 +9,7 @@ abstract interface class ParticipationRequestRemoteDatasource {
   Future<ParticipationTrackerEntity> getRequests({
     String status = 'all',
     int page = 1,
+    String? search,
   });
 
   Future<RegistrationFormEntity> getRegistrationForm({
@@ -20,8 +21,10 @@ abstract interface class ParticipationRequestRemoteDatasource {
     Map<String, dynamic> payload,
   );
 
+  Future<String> cancelRequest(int requestId);
+
   Future<ParticipationLookupResultEntity> lookupByCode({
-    required int tournamentId,
+    int? tournamentId,
     required String referenceCode,
   });
 }
@@ -36,11 +39,17 @@ class ParticipationRequestRemoteDatasourceImpl
   Future<ParticipationTrackerEntity> getRequests({
     String status = 'all',
     int page = 1,
+    String? search,
   }) async {
     try {
       final response = await _apiClient.post(
         ApiConstants.playerParticipationRequests,
-        data: {'status': status, 'page': page},
+        data: {
+          'status': status,
+          'page': page,
+          if (search != null && search.trim().isNotEmpty)
+            'search': search.trim(),
+        },
       );
       final data = response['data'] as Map<String, dynamic>?;
       if (data == null) throw ApiException.unexpected();
@@ -99,15 +108,33 @@ class ParticipationRequestRemoteDatasourceImpl
   }
 
   @override
+  Future<String> cancelRequest(int requestId) async {
+    try {
+      final response = await _apiClient.post(
+        ApiConstants.playerParticipationRequestsCancel,
+        data: {'request_id': requestId},
+      );
+      return response['message'] as String? ?? 'Application withdrawn.';
+    } on ApiException {
+      rethrow;
+    } catch (e, st) {
+      appLogger.e('Cancel participation request error',
+          error: e, stackTrace: st);
+      throw ApiException.unexpected();
+    }
+  }
+
+  @override
   Future<ParticipationLookupResultEntity> lookupByCode({
-    required int tournamentId,
+    int? tournamentId,
     required String referenceCode,
   }) async {
     try {
       final response = await _apiClient.post(
         ApiConstants.playerParticipationRequestsLookup,
         data: {
-          'tournament_id': tournamentId,
+          if (tournamentId != null && tournamentId > 0)
+            'tournament_id': tournamentId,
           'reference_code': referenceCode.trim().toUpperCase(),
         },
       );

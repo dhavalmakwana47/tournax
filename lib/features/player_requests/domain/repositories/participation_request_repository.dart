@@ -4,6 +4,7 @@ abstract interface class ParticipationRequestRepository {
   Future<ParticipationTrackerEntity> getRequests({
     String status = 'all',
     int page = 1,
+    String? search,
   });
 
   Future<RegistrationFormEntity> getRegistrationForm({
@@ -15,8 +16,10 @@ abstract interface class ParticipationRequestRepository {
     Map<String, dynamic> payload,
   );
 
+  Future<String> cancelRequest(int requestId);
+
   Future<ParticipationLookupResultEntity> lookupByCode({
-    required int tournamentId,
+    int? tournamentId,
     required String referenceCode,
   });
 }

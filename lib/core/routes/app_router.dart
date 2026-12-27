@@ -46,8 +46,12 @@ import '../../features/player_squads/presentation/pages/player_squads_page.dart'
 import '../../features/player_matches/presentation/pages/player_matches_page.dart';
 import '../../features/player_matches/presentation/pages/player_match_detail_page.dart';
 import '../../features/player_stats/presentation/pages/player_stats_page.dart';
+import '../../features/player_stats/presentation/pages/public_player_profile_page.dart';
+import '../../features/player_calendar/presentation/pages/player_calendar_page.dart';
 import '../../features/player_scrims/presentation/pages/player_scrims_page.dart';
 import '../../features/profile/presentation/pages/change_password_page.dart';
+import '../../features/profile/presentation/pages/help_support_page.dart';
+import '../../features/profile/presentation/pages/about_tournax_page.dart';
 import '../../features/organizer_scrims/presentation/pages/organizer_scrims_page.dart';
 import '../../features/organizer_scrims/presentation/pages/organizer_scrim_detail_page.dart';
 import 'route_args.dart';
@@ -93,9 +97,13 @@ abstract final class AppRoutes {
   static const String playerSquads = '/player/squads';
   static const String playerMatches = '/player/matches';
   static const String playerMatchDetail = '/player/matches/detail';
+  static const String playerCalendar = '/player/calendar';
   static const String playerStats = '/player/stats';
+  static const String publicPlayerProfile = '/players/profile';
   static const String playerScrims = '/player/scrims';
   static const String changePassword = '/change-password';
+  static const String helpSupport = '/help-support';
+  static const String aboutTournax = '/about-tournax';
   static const String organizerScrims = '/organizer/scrims';
   static const String organizerScrimDetail = '/organizer/scrims/detail';
 }
@@ -463,7 +471,7 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         path: AppRoutes.playerRequests,
         name: AppRoutes.playerRequests,
         builder: (context, state) => Scaffold(
-          appBar: AppBar(title: const Text('My Applications')),
+          appBar: AppBar(title: const Text('Tournament Registrations')),
           body: const PlayerRequestsPage(),
         ),
       ),
@@ -478,7 +486,15 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
       GoRoute(
         path: AppRoutes.playerMatches,
         name: AppRoutes.playerMatches,
-        builder: (context, state) => const PlayerMatchesPage(),
+        builder: (context, state) {
+          final args = state.extra is PlayerMatchesArgs
+              ? state.extra as PlayerMatchesArgs
+              : null;
+          return PlayerMatchesPage(
+            tournamentId: args?.tournamentId,
+            tournamentName: args?.tournamentName,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.playerMatchDetail,
@@ -488,9 +504,21 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         ),
       ),
       GoRoute(
+        path: AppRoutes.playerCalendar,
+        name: AppRoutes.playerCalendar,
+        builder: (context, state) => const PlayerCalendarPage(),
+      ),
+      GoRoute(
         path: AppRoutes.playerStats,
         name: AppRoutes.playerStats,
         builder: (context, state) => const PlayerStatsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.publicPlayerProfile,
+        name: AppRoutes.publicPlayerProfile,
+        builder: (context, state) => PublicPlayerProfilePage(
+          username: state.extra as String,
+        ),
       ),
       GoRoute(
         path: AppRoutes.playerScrims,
@@ -501,6 +529,16 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         path: AppRoutes.changePassword,
         name: AppRoutes.changePassword,
         builder: (context, state) => const ChangePasswordPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.helpSupport,
+        name: AppRoutes.helpSupport,
+        builder: (context, state) => const HelpSupportPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.aboutTournax,
+        name: AppRoutes.aboutTournax,
+        builder: (context, state) => const AboutTournaxPage(),
       ),
       GoRoute(
         path: AppRoutes.organizerScrims,

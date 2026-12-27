@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/player_squad_entity.dart';
 import '../controller/player_squad_controller.dart';
 import '../widgets/game_profile_form_sheet.dart';
@@ -27,149 +30,100 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
 
   void _copy(String label, String value) {
     Clipboard.setData(ClipboardData(text: value));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$label copied',
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: AppColors.success,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
-      ),
+    showPortalSnackBar(
+      context,
+      '$label copied',
+      duration: const Duration(seconds: 2),
     );
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: AppColors.error,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showPortalSnackBar(context, msg, isError: true);
   }
 
-  Future<void> _showClaimSlotSheet() async {
-    final ctrl = TextEditingController();
-    await showModalBottomSheet<void>(
+  Future<void> _showClaimSlotDialog() async {
+    final tokenCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.cardBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
-      builder: (ctx) {
-        final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
-        final bottomSafe = MediaQuery.viewPaddingOf(ctx).bottom;
-        final bottomPad =
-            (bottomInset > bottomSafe ? bottomInset : bottomSafe) +
-                AppSpacing.lg;
-
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            bottomPad,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.cardBorder),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.vpn_key_rounded, color: AppColors.primary, size: 20),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Claim Roster Slot',
+                style: AppTextStyles.titleMedium,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter the invite code (e.g. TXC-XXXXXX) shared by your captain or organizer to link your account.',
+              style: AppTextStyles.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: tokenCtrl,
+              autofocus: true,
+              textCapitalization: TextCapitalization.characters,
+              style: AppTextStyles.titleMedium,
+              decoration: const InputDecoration(
+                labelText: 'Claim Code',
+                hintText: 'TXC-XXXXXXXXXX',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel', style: AppTextStyles.bodyMedium),
           ),
-        child: Consumer(
-          builder: (_, sheetRef, __) {
-            final isMutating = sheetRef.watch(
-              playerSquadControllerProvider.select((s) => s.isMutating),
-            );
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Claim a Roster Slot',
-                  style: AppTextStyles.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text(
-                  'Enter the claim code shared by your captain or organizer.',
-                  style: AppTextStyles.bodySmall,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                TextField(
-                  controller: ctrl,
-                  textCapitalization: TextCapitalization.characters,
-                  style: AppTextStyles.titleMedium,
-                  decoration: const InputDecoration(
-                    hintText: 'Claim code',
-                    prefixIcon: Icon(
-                      Icons.vpn_key_rounded,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                SizedBox(
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: isMutating
-                        ? null
-                        : () async {
-                            final token = ctrl.text.trim();
-                            if (token.length < 6) {
-                              _showError('Enter a valid claim code.');
-                              return;
-                            }
-                            final (ok, msg) = await sheetRef
-                                .read(playerSquadControllerProvider.notifier)
-                                .claimSlot(token);
-                            if (!ctx.mounted) return;
-                            if (ok) {
-                              Navigator.of(ctx).pop();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    msg,
-                                    style: AppTextStyles.bodyMedium.copyWith(
-                                      color: AppColors.textPrimary,
-                                    ),
-                                  ),
-                                  backgroundColor: AppColors.success,
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            } else {
-                              _showError(msg);
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.full),
-                      ),
-                    ),
-                    child: isMutating
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.textPrimary,
-                            ),
-                          )
-                        : const Text(
-                            'Claim Slot',
-                            style: AppTextStyles.labelLarge,
-                          ),
-                  ),
-                ),
-              ],
-            );
-          },
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+            ),
+            child: const Text('Claim', style: AppTextStyles.labelLarge),
+          ),
+        ],
+      ),
+    );
+    final code = tokenCtrl.text.trim();
+    WidgetsBinding.instance.addPostFrameCallback((_) => tokenCtrl.dispose());
+    if (ok != true || !mounted) return;
+    if (code.length < 4) {
+      _showError('Please enter a valid claim code.');
+      return;
+    }
+    final result =
+        await ref.read(playerSquadControllerProvider.notifier).claimSlot(code);
+    if (!mounted) return;
+    if (result.$1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.$2,
+            style:
+                AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
+          ),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
         ),
       );
-      },
-    );
-    ctrl.dispose();
+    } else {
+      _showError(result.$2);
+    }
   }
 
   Future<bool> _confirmDelete(String title, String message) async {
@@ -206,41 +160,54 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
     final state = ref.watch(playerSquadControllerProvider);
     final notifier = ref.read(playerSquadControllerProvider.notifier);
     final overview = state.overview;
+    final activeTab = state.selectedTab == 1 ? 1 : 0;
+
+    final hPad = PortalBreakpoints.horizontalPadding(context);
 
     return Column(
       children: [
         Container(
-          color: AppColors.surface,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Expanded(
-                child: _SubTab(
-                  label: 'Teams',
-                  count: overview?.teams.length,
-                  isSelected: state.selectedTab == 0,
-                  onTap: () => notifier.selectTab(0),
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(
+              bottom: BorderSide(color: AppColors.divider, width: 1),
+            ),
+          ),
+          child: ResponsivePageBody(
+            maxWidth: 960,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: hPad, vertical: AppSpacing.sm),
+              child: Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                  border: Border.all(color: AppColors.cardBorder),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SubTab(
+                        label: 'Presets',
+                        count: overview?.presets.length,
+                        isSelected: activeTab == 0,
+                        onTap: () => notifier.selectTab(0),
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: _SubTab(
+                        label: 'Game UIDs',
+                        count: overview?.gameProfiles.length,
+                        isSelected: activeTab == 1,
+                        onTap: () => notifier.selectTab(1),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.xs + 2),
-              Expanded(
-                child: _SubTab(
-                  label: 'Presets',
-                  count: overview?.presets.length,
-                  isSelected: state.selectedTab == 1,
-                  onTap: () => notifier.selectTab(1),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs + 2),
-              Expanded(
-                child: _SubTab(
-                  label: 'Game UIDs',
-                  count: overview?.gameProfiles.length,
-                  isSelected: state.selectedTab == 2,
-                  onTap: () => notifier.selectTab(2),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         Expanded(
@@ -248,7 +215,10 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
             onRefresh: () => notifier.fetch(refresh: true),
             color: AppColors.primary,
             backgroundColor: AppColors.cardBackground,
-            child: _buildBody(state, overview),
+            child: ResponsivePageBody(
+              maxWidth: 960,
+              child: _buildBody(state, overview, activeTab),
+            ),
           ),
         ),
       ],
@@ -258,6 +228,7 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
   Widget _buildBody(
     PlayerSquadState state,
     PlayerSquadsOverviewEntity? overview,
+    int activeTab,
   ) {
     if (state.isLoading && overview == null) {
       return const Center(
@@ -266,253 +237,19 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
     }
 
     if (state.errorMessage != null && overview == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                color: AppColors.error,
-                size: 48,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                state.errorMessage!,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ElevatedButton.icon(
-                onPressed: () =>
-                    ref.read(playerSquadControllerProvider.notifier).fetch(
-                          refresh: true,
-                        ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                ),
-                icon: const Icon(
-                  Icons.refresh_rounded,
-                  color: AppColors.textPrimary,
-                ),
-                label: const Text('Retry', style: AppTextStyles.labelLarge),
-              ),
-            ],
-          ),
-        ),
+      return PortalStateView.error(
+        message: state.errorMessage!,
+        onRetry: () => ref
+            .read(playerSquadControllerProvider.notifier)
+            .fetch(refresh: true),
       );
     }
 
     if (overview == null) return const SizedBox.shrink();
 
-    return switch (state.selectedTab) {
-      0 => _buildTeamsTab(overview),
-      1 => _buildPresetsTab(overview),
-      _ => _buildGameProfilesTab(overview),
-    };
-  }
-
-  Widget _buildTeamsTab(PlayerSquadsOverviewEntity overview) {
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      children: [
-        InkWell(
-          onTap: _showClaimSlotSheet,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.35),
-              ),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.vpn_key_rounded, color: AppColors.primary),
-                SizedBox(width: AppSpacing.sm + 2),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Claim a Roster Slot',
-                        style: AppTextStyles.titleMedium,
-                      ),
-                      Text(
-                        'Have an invite code from your captain? Link your account.',
-                        style: AppTextStyles.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: AppColors.primary),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        if (overview.teams.isEmpty)
-          const _EmptyBox(
-            icon: Icons.groups_outlined,
-            title: 'No tournament teams yet',
-            subtitle:
-                'Join a tournament or claim a roster slot to see your squads here.',
-          )
-        else
-          ...overview.teams.map(_buildTeamCard),
-      ],
-    );
-  }
-
-  Widget _buildTeamCard(SquadTeamEntity team) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.cardBorder),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  team.shortName != null
-                      ? '${team.name} (${team.shortName})'
-                      : team.name,
-                  style: AppTextStyles.titleMedium,
-                ),
-              ),
-              if (team.myRole != null)
-                _Pill(
-                  label: team.myRole!.toUpperCase(),
-                  color: AppColors.primary,
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${team.linkedMemberCount}/${team.memberCount} linked • ${team.tournaments.length} tournament(s)',
-            style: AppTextStyles.bodySmall,
-          ),
-          if (team.tournaments.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: team.tournaments
-                  .map(
-                    (t) => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                      child: Text(
-                        t.name,
-                        style: AppTextStyles.bodySmall.copyWith(
-                          color: AppColors.textPrimary,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ],
-          if (team.members.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm + 2),
-            const Divider(color: AppColors.divider, height: 1),
-            const SizedBox(height: AppSpacing.sm),
-            ...team.members.map(
-              (m) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: Row(
-                  children: [
-                    Icon(
-                      m.isLinked
-                          ? Icons.verified_user_rounded
-                          : Icons.person_outline_rounded,
-                      size: 16,
-                      color: m.isLinked
-                          ? AppColors.success
-                          : AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            m.isCurrentUser ? '${m.name} (You)' : m.name,
-                            style: AppTextStyles.bodyMedium.copyWith(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            [
-                              if (m.role != null) m.role!.toUpperCase(),
-                              if (m.gameUid != null) 'UID: ${m.gameUid}',
-                            ].join(' • '),
-                            style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (!m.isLinked && m.claimToken != null)
-                      InkWell(
-                        onTap: () => _copy('Claim code', m.claimToken!),
-                        child: _Pill(
-                          label: m.claimToken!,
-                          color: AppColors.accent,
-                          icon: Icons.copy_rounded,
-                        ),
-                      )
-                    else if (!m.isLinked && team.canManageInvites)
-                      TextButton(
-                        onPressed: () async {
-                          final (token, err) = await ref
-                              .read(playerSquadControllerProvider.notifier)
-                              .generateClaimToken(
-                                teamId: team.id,
-                                playerId: m.id,
-                              );
-                          if (err != null) {
-                            _showError(err);
-                          } else if (token != null) {
-                            _copy('Claim code', token);
-                          }
-                        },
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: const Text(
-                          'Get Code',
-                          style: AppTextStyles.link,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
+    return activeTab == 0
+        ? _buildPresetsTab(overview)
+        : _buildGameProfilesTab(overview);
   }
 
   Widget _buildPresetsTab(PlayerSquadsOverviewEntity overview) {
@@ -529,6 +266,16 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
                 'Saved Presets (${overview.presets.length}/${overview.maxPresets})',
                 style: AppTextStyles.titleMedium,
               ),
+            ),
+            IconButton(
+              tooltip: 'Claim Slot via Code',
+              onPressed: _showClaimSlotDialog,
+              icon: const Icon(
+                Icons.vpn_key_outlined,
+                color: AppColors.accent,
+                size: 20,
+              ),
+              visualDensity: VisualDensity.compact,
             ),
             if (canCreate)
               ElevatedButton.icon(
@@ -564,7 +311,7 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
             icon: Icons.bookmark_border_rounded,
             title: 'No squad presets saved',
             subtitle:
-                'Save your regular squad to autofill tournament registration forms in one tap.',
+                'Save your regular squad to autofill tournament & scrim forms in one tap.',
           )
         else
           ...overview.presets.map(
@@ -616,23 +363,37 @@ class _PlayerSquadsPageState extends ConsumerState<PlayerSquadsPage> {
                       runSpacing: 6,
                       children: p.players
                           .map(
-                            (pl) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.inputFill,
-                                borderRadius:
-                                    BorderRadius.circular(AppRadius.sm),
-                                border:
-                                    Border.all(color: AppColors.cardBorder),
-                              ),
-                              child: Text(
-                                '${pl.name} • ${pl.role.toUpperCase()}',
-                                style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 11,
+                            (pl) => InkWell(
+                              onTap: pl.username?.isNotEmpty == true
+                                  ? () => context.pushNamed(
+                                        AppRoutes.publicPlayerProfile,
+                                        extra: pl.username!,
+                                      )
+                                  : null,
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.sm),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.inputFill,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.sm),
+                                  border: Border.all(
+                                    color: pl.username?.isNotEmpty == true
+                                        ? AppColors.primary
+                                            .withValues(alpha: 0.35)
+                                        : AppColors.cardBorder,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${pl.name}${pl.username?.isNotEmpty == true ? ' (@${pl.username})' : ''} • ${pl.role.toUpperCase()}',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontSize: 11,
+                                  ),
                                 ),
                               ),
                             ),
@@ -861,20 +622,17 @@ class _SubTab extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.divider,
-          ),
+          color: isSelected ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sm + 1),
         ),
         child: Text(
           count != null ? '$label ($count)' : label,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: isSelected ? AppColors.textPrimary : AppColors.textSecondary,
+            color: isSelected ? Colors.white : AppColors.textSecondary,
           ),
           textAlign: TextAlign.center,
           maxLines: 1,

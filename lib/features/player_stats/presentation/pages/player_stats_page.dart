@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/api/api_constants.dart';
 import '../../../../core/api/api_exception.dart';
 import '../../../../core/di/providers.dart';
+import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
+import '../../../profile/presentation/controller/profile_controller.dart';
+import '../../../tournament/domain/entities/tournament_entity.dart';
 import '../../domain/player_stats_entity.dart';
 
 final playerStatsProvider =
@@ -25,13 +30,29 @@ class PlayerStatsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncStats = ref.watch(playerStatsProvider);
+    final username = ref.watch(
+      profileControllerProvider.select((s) => s.profile?.username),
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Career Stats', style: AppTextStyles.titleMedium),
+        title: const Text('Career Stats'),
+        actions: [
+          if (username != null && username.isNotEmpty)
+            IconButton(
+              tooltip: 'My Public Profile',
+              onPressed: () => context.pushNamed(
+                AppRoutes.publicPlayerProfile,
+                extra: username,
+              ),
+              icon: const Icon(
+                Icons.badge_outlined,
+                color: AppColors.primary,
+                size: 21,
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         top: false,
@@ -39,66 +60,60 @@ class PlayerStatsPage extends ConsumerWidget {
           loading: () => const Center(
             child: CircularProgressIndicator(color: AppColors.primary),
           ),
-          error: (e, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.error_outline_rounded,
-                    color: AppColors.error,
-                    size: 48,
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    e is ApiException ? e.message : 'Failed to load stats.',
-                    style: AppTextStyles.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-                  ElevatedButton(
-                    onPressed: () => ref.invalidate(playerStatsProvider),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                    ),
-                    child: const Text('Retry', style: AppTextStyles.labelLarge),
-                  ),
-                ],
-              ),
-            ),
+          error: (e, _) => PortalStateView.error(
+            message: e is ApiException ? e.message : 'Failed to load stats.',
+            onRetry: () => ref.invalidate(playerStatsProvider),
           ),
           data: (stats) {
             final t = stats.telemetry;
+            final hPad = PortalBreakpoints.horizontalPadding(context);
+            final statItems = [
+              ('Matches', '${t.totalMatches}', AppColors.upcomingStatus),
+              ('Total Kills', '${t.totalKills}', AppColors.error),
+              ('Kills / Match', t.killsPerMatch.toStringAsFixed(2), AppColors.primary),
+              ('Chicken Dinners', '${t.chickenDinners}', AppColors.warning),
+              ('Total Damage', '${t.totalDamage}', AppColors.accent),
+              ('Avg Placement', t.avgPlacement != null ? '#${t.avgPlacement!.toStringAsFixed(1)}' : '--', AppColors.success),
+              ('Assists', '${t.totalAssists}', AppColors.upcomingStatus),
+              ('Headshots', '${t.totalHeadshots}', AppColors.error),
+              ('MVPs', '${t.mvpCount}', AppColors.warning),
+              ('Best Finish', t.bestTournamentFinish != null ? '#${t.bestTournamentFinish}' : '--', AppColors.success),
+            ];
             return RefreshIndicator(
               onRefresh: () async => ref.invalidate(playerStatsProvider),
               color: AppColors.primary,
               backgroundColor: AppColors.cardBackground,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                children: [
-                  const _SectionTitle('Career Telemetry', Icons.insights_rounded),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: AppSpacing.sm + 2,
-                    crossAxisSpacing: AppSpacing.sm + 2,
-                    childAspectRatio: 2.1,
-                    children: [
-                      _StatTile('Matches', '${t.totalMatches}', AppColors.upcomingStatus),
-                      _StatTile('Total Kills', '${t.totalKills}', AppColors.error),
-                      _StatTile('Kills / Match', t.killsPerMatch.toStringAsFixed(2), AppColors.primary),
-                      _StatTile('Chicken Dinners', '${t.chickenDinners}', AppColors.warning),
-                      _StatTile('Total Damage', '${t.totalDamage}', AppColors.accent),
-                      _StatTile('Avg Placement', t.avgPlacement != null ? '#${t.avgPlacement!.toStringAsFixed(1)}' : '--', AppColors.success),
-                      _StatTile('Assists', '${t.totalAssists}', AppColors.upcomingStatus),
-                      _StatTile('Headshots', '${t.totalHeadshots}', AppColors.error),
-                      _StatTile('MVPs', '${t.mvpCount}', AppColors.warning),
-                      _StatTile('Best Finish', t.bestTournamentFinish != null ? '#${t.bestTournamentFinish}' : '--', AppColors.success),
-                    ],
-                  ),
+              child: ResponsivePageBody(
+                maxWidth: 960,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.all(hPad),
+                  children: [
+                    const _SectionTitle('Career Telemetry', Icons.insights_rounded),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cols = constraints.maxWidth >= 820
+                            ? 5
+                            : (constraints.maxWidth >= 560 ? 3 : 2);
+                        return GridView.builder(
+                          itemCount: statItems.length,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: cols,
+                            mainAxisSpacing: AppSpacing.sm + 2,
+                            crossAxisSpacing: AppSpacing.sm + 2,
+                            mainAxisExtent: 74,
+                          ),
+                          itemBuilder: (_, i) => _StatTile(
+                            statItems[i].$1,
+                            statItems[i].$2,
+                            statItems[i].$3,
+                          ),
+                        );
+                      },
+                    ),
                   if (stats.awards.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.lg),
                     const _SectionTitle('Awards & Trophies', Icons.workspace_premium_rounded),
@@ -137,37 +152,56 @@ class PlayerStatsPage extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.lg),
                     const _SectionTitle('Tournament Breakdown', Icons.emoji_events_outlined),
                     ...stats.tournamentBreakdown.map(
-                      (b) => _CardBox(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(b.tournamentName, style: AppTextStyles.titleMedium),
-                                ),
-                                Text(
-                                  '#${b.rank}',
-                                  style: AppTextStyles.titleMedium.copyWith(color: AppColors.primary),
-                                ),
+                      (b) => InkWell(
+                        onTap: b.tournamentId != null
+                            ? () => context.pushNamed(
+                                  AppRoutes.playerTournamentDetail,
+                                  extra: TournamentEntity(
+                                    id: b.tournamentId!,
+                                    name: b.tournamentName,
+                                    slug: '',
+                                    mode: b.mode ?? 'squad',
+                                    tournamentType: 'battle_royale',
+                                    status: b.status ?? 'completed',
+                                    maxTeams: 0,
+                                    maxPlayersPerTeam: 4,
+                                    gameName: b.game,
+                                  ),
+                                )
+                            : null,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        child: _CardBox(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(b.tournamentName, style: AppTextStyles.titleMedium),
+                                  ),
+                                  Text(
+                                    '#${b.rank}',
+                                    style: AppTextStyles.titleMedium.copyWith(color: AppColors.primary),
+                                  ),
+                                ],
+                              ),
+                              if (b.teamName != null) ...[
+                                const SizedBox(height: 2),
+                                Text(b.teamName!, style: AppTextStyles.bodySmall),
                               ],
-                            ),
-                            if (b.teamName != null) ...[
-                              const SizedBox(height: 2),
-                              Text(b.teamName!, style: AppTextStyles.bodySmall),
+                              const SizedBox(height: AppSpacing.sm),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  _MiniStat('Matches', '${b.matches}'),
+                                  _MiniStat('Wins', '${b.wins}'),
+                                  _MiniStat('Kills', '${b.kills}'),
+                                  _MiniStat('Pos Pts', '${b.placementPoints}'),
+                                  _MiniStat('Total', '${b.points}'),
+                                ],
+                              ),
                             ],
-                            const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _MiniStat('Matches', '${b.matches}'),
-                                _MiniStat('Wins', '${b.wins}'),
-                                _MiniStat('Kills', '${b.kills}'),
-                                _MiniStat('Pos Pts', '${b.placementPoints}'),
-                                _MiniStat('Total', '${b.points}'),
-                              ],
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
@@ -176,56 +210,66 @@ class PlayerStatsPage extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.lg),
                     const _SectionTitle('Recent Match History', Icons.history_rounded),
                     ...stats.recentMatches.map(
-                      (m) => _CardBox(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    m.matchName ?? 'Match',
-                                    style: AppTextStyles.titleMedium,
-                                  ),
-                                ),
-                                if (m.teamPlacement != null)
-                                  Text(
-                                    '#${m.teamPlacement}',
-                                    style: AppTextStyles.titleMedium.copyWith(
-                                      color: m.teamPlacement == 1
-                                          ? AppColors.warning
-                                          : AppColors.primary,
+                      (m) => InkWell(
+                        onTap: m.matchId != null
+                            ? () => context.pushNamed(
+                                  AppRoutes.playerMatchDetail,
+                                  extra: m.matchId!,
+                                )
+                            : null,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                        child: _CardBox(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      m.matchName ?? 'Match',
+                                      style: AppTextStyles.titleMedium,
                                     ),
                                   ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              [
-                                if (m.tournamentName != null) m.tournamentName!,
-                                if (m.map != null) m.map!,
-                                if (m.playedAt != null) m.playedAt!,
-                              ].join(' • '),
-                              style: AppTextStyles.bodySmall,
-                            ),
-                            const SizedBox(height: AppSpacing.sm),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                _MiniStat('Kills', '${m.kills}'),
-                                _MiniStat('Assists', '${m.assists}'),
-                                _MiniStat('DMG', '${m.damage}'),
-                                _MiniStat('HS', '${m.headshots}'),
-                                _MiniStat('Revives', '${m.revives}'),
-                              ],
-                            ),
-                          ],
+                                  if (m.teamPlacement != null)
+                                    Text(
+                                      '#${m.teamPlacement}',
+                                      style: AppTextStyles.titleMedium.copyWith(
+                                        color: m.teamPlacement == 1
+                                            ? AppColors.warning
+                                            : AppColors.primary,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  if (m.tournamentName != null) m.tournamentName!,
+                                  if (m.map != null) m.map!,
+                                  if (m.playedAt != null) m.playedAt!,
+                                ].join(' • '),
+                                style: AppTextStyles.bodySmall,
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  _MiniStat('Kills', '${m.kills}'),
+                                  _MiniStat('Assists', '${m.assists}'),
+                                  _MiniStat('DMG', '${m.damage}'),
+                                  _MiniStat('HS', '${m.headshots}'),
+                                  _MiniStat('Revives', '${m.revives}'),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.lg),
                 ],
+                ),
               ),
             );
           },
@@ -242,16 +286,7 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: AppColors.primary),
-          const SizedBox(width: AppSpacing.sm),
-          Text(title, style: AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.w800)),
-        ],
-      ),
-    );
+    return PortalSectionHeader(title: title, icon: icon);
   }
 }
 

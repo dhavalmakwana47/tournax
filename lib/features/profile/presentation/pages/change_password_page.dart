@@ -7,6 +7,7 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 
 class ChangePasswordPage extends ConsumerStatefulWidget {
   const ChangePasswordPage({super.key});
@@ -35,16 +36,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
   }
 
   void _showSnack(String msg, {bool isError = true}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showPortalSnackBar(context, msg, isError: isError);
   }
 
   Future<void> _submit() async {
@@ -86,27 +78,33 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Change Password', style: AppTextStyles.titleMedium),
+        title: const Text('Change Password'),
       ),
       body: SafeArea(
         top: false,
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            children: [
-              const Text(
-                'Update your password',
-                style: AppTextStyles.headlineMedium,
+        child: ResponsivePageBody(
+          maxWidth: 640,
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.all(
+                PortalBreakpoints.horizontalPadding(context),
               ),
-              const SizedBox(height: AppSpacing.xs),
-              const Text(
-                'Use at least 8 characters with uppercase, lowercase, a number, and a symbol. Leave Current Password blank only if you signed up with Google and have not set one yet.',
-                style: AppTextStyles.bodySmall,
-              ),
-              const SizedBox(height: AppSpacing.xl),
+              children: [
+                const Text(
+                  'Update your password',
+                  style: AppTextStyles.headlineMedium,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Use at least 8 characters with uppercase, lowercase, a number, and a symbol. Leave Current Password blank only if you signed up with Google and have not set one yet.',
+                  style: AppTextStyles.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                PortalCard(
+                  child: Column(
+                    children: [
               TextFormField(
                 controller: _currentCtrl,
                 obscureText: _obscureCurrent,
@@ -200,34 +198,29 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                 validator: (v) =>
                     v != _newCtrl.text ? 'Passwords do not match.' : null,
               ),
-              const SizedBox(height: AppSpacing.xl),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.lg),
               SizedBox(
-                height: 54,
+                height: 48,
                 child: ElevatedButton(
                   onPressed: _isSubmitting ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppRadius.full),
-                    ),
-                  ),
                   child: _isSubmitting
                       ? const SizedBox(
-                          width: 22,
-                          height: 22,
+                          width: 20,
+                          height: 20,
                           child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
+                            strokeWidth: 2.2,
                             color: AppColors.textPrimary,
                           ),
                         )
-                      : const Text(
-                          'Update Password',
-                          style: AppTextStyles.labelLarge,
-                        ),
+                      : const Text('Update Password'),
                 ),
               ),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -6,6 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/entities/player_squad_entity.dart';
 import '../controller/player_squad_controller.dart';
+import 'registered_player_search_sheet.dart';
 
 class _PresetPlayerRow {
   _PresetPlayerRow({
@@ -109,6 +109,7 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
         _rows.add(
           _PresetPlayerRow(
             userId: p.userId,
+            linkedUsername: p.username,
             name: p.name,
             gameUid: p.gameUid,
             role: p.role,
@@ -134,19 +135,40 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
     super.dispose();
   }
 
-  Future<void> _pickRegisteredPlayer(_PresetPlayerRow row) async {
-    final picked = await showDialog<SearchedPlayerEntity>(
-      context: context,
-      builder: (_) => const _PlayerSearchDialog(),
+  Future<void> _pickRegisteredPlayer(int rowIndex) async {
+    final row = _rows[rowIndex];
+    final selectedGameName = widget.games
+        .where((g) => g.id == _gameId)
+        .firstOrNull
+        ?.name;
+    final picked = await showRegisteredPlayerSearchSheet(
+      context,
+      gameId: _gameId,
+      gameName: selectedGameName,
+      excludeUserIds: {
+        for (var i = 0; i < _rows.length; i++)
+          if (i != rowIndex && _rows[i].userId != null) _rows[i].userId!,
+      },
     );
     if (picked == null || !mounted) return;
+    final profile = picked.profileForGame(_gameId);
+    final rawIgn = (profile?.inGameName?.trim().isNotEmpty == true)
+        ? profile!.inGameName!.trim()
+        : picked.name.trim();
+    final cappedIgn = rawIgn.length > 20 ? rawIgn.substring(0, 20) : rawIgn;
     setState(() {
       row.userId = picked.id;
       row.linkedUsername = picked.username;
-      if (row.nameCtrl.text.trim().isEmpty) {
-        row.nameCtrl.text = picked.name.length > 20
-            ? picked.name.substring(0, 20)
-            : picked.name;
+      if (cappedIgn.isNotEmpty) {
+        row.nameCtrl.text = cappedIgn;
+      }
+      if (profile?.gameUid != null && profile!.gameUid!.trim().isNotEmpty) {
+        row.uidCtrl.text = profile.gameUid!.trim();
+      }
+      final preferredRole = profile?.preferredRole?.toLowerCase();
+      if (preferredRole != null &&
+          _roles.any((r) => r.value == preferredRole)) {
+        row.role = preferredRole;
       }
     });
   }
@@ -292,7 +314,8 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
                   if (widget.games.isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.sm),
                     DropdownButtonFormField<int>(
-                      value: widget.games.any((g) => g.id == _gameId)
+                      key: ValueKey('preset-game-${_gameId ?? 'none'}'),
+                      initialValue: widget.games.any((g) => g.id == _gameId)
                           ? _gameId
                           : widget.games.first.id,
                       dropdownColor: AppColors.cardBackground,
@@ -403,6 +426,7 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
                     row.role = validRole;
 
                     return Container(
+                      key: ObjectKey(row),
                       margin: const EdgeInsets.only(bottom: AppSpacing.md),
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
@@ -426,7 +450,7 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
                               TextButton.icon(
                                 onPressed: isMutating
                                     ? null
-                                    : () => _pickRegisteredPlayer(row),
+                                    : () => _pickRegisteredPlayer(i),
                                 style: TextButton.styleFrom(
                                   padding: EdgeInsets.zero,
                                   minimumSize: Size.zero,
@@ -504,7 +528,10 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           DropdownButtonFormField<String>(
-                            value: validRole,
+                            key: ValueKey(
+                              'preset-role-${row.hashCode}-$validRole',
+                            ),
+                            initialValue: validRole,
                             dropdownColor: AppColors.cardBackground,
                             decoration:
                                 const InputDecoration(labelText: 'Role *'),
@@ -567,122 +594,6 @@ class _SquadPresetFormBodyState extends ConsumerState<_SquadPresetFormBody> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _PlayerSearchDialog extends ConsumerStatefulWidget {
-  const _PlayerSearchDialog();
-
-  @override
-  ConsumerState<_PlayerSearchDialog> createState() =>
-      _PlayerSearchDialogState();
-}
-
-class _PlayerSearchDialogState extends ConsumerState<_PlayerSearchDialog> {
-  final _ctrl = TextEditingController();
-  Timer? _debounce;
-  List<SearchedPlayerEntity> _results = const [];
-  bool _loading = false;
-
-  void _onChanged(String q) {
-    _debounce?.cancel();
-    if (q.trim().length < 2) {
-      setState(() => _results = const []);
-      return;
-    }
-    _debounce = Timer(const Duration(milliseconds: 350), () async {
-      setState(() => _loading = true);
-      final found = await ref
-          .read(playerSquadControllerProvider.notifier)
-          .searchPlayers(q);
-      if (!mounted) return;
-      setState(() {
-        _results = found;
-        _loading = false;
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.cardBackground,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        side: const BorderSide(color: AppColors.cardBorder),
-      ),
-      title: const Text('Find TournaX Player', style: AppTextStyles.titleMedium),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _ctrl,
-              onChanged: _onChanged,
-              autofocus: true,
-              style: AppTextStyles.titleMedium,
-              decoration: const InputDecoration(
-                hintText: 'Search name or username...',
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.md),
-                child: CircularProgressIndicator(color: AppColors.primary),
-              )
-            else if (_results.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(AppSpacing.sm),
-                child: Text(
-                  'Type at least 2 characters to search.',
-                  style: AppTextStyles.bodySmall,
-                ),
-              )
-            else
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 240),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: _results.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(color: AppColors.divider, height: 1),
-                  itemBuilder: (ctx, i) {
-                    final u = _results[i];
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(u.name, style: AppTextStyles.titleMedium),
-                      subtitle: Text(
-                        '@${u.username}',
-                        style: AppTextStyles.bodySmall,
-                      ),
-                      onTap: () => Navigator.of(ctx).pop(u),
-                    );
-                  },
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel', style: AppTextStyles.bodyMedium),
-        ),
-      ],
     );
   }
 }

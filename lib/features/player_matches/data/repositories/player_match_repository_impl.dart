@@ -20,6 +20,7 @@ class PlayerMatchRepositoryImpl implements PlayerMatchRepository {
     String action = 'all',
     int page = 1,
     String? search,
+    int? tournamentId,
   }) async {
     if (!await networkInfo.isConnected) throw ApiException.noInternet();
     return remoteDatasource.getMatches(
@@ -28,6 +29,7 @@ class PlayerMatchRepositoryImpl implements PlayerMatchRepository {
       action: action,
       page: page,
       search: search,
+      tournamentId: tournamentId,
     );
   }
 

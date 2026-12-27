@@ -5,10 +5,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/whatsapp_helper.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/player_scrim_entity.dart';
 import '../controller/player_scrim_controller.dart';
 import '../widgets/player_scrim_sheets.dart';
 import '../widgets/scrim_booking_sheet.dart';
+import 'player_scrim_lobby_detail_page.dart';
 
 class PlayerScrimSeriesDetailPage extends ConsumerStatefulWidget {
   const PlayerScrimSeriesDetailPage({
@@ -58,16 +61,7 @@ class _PlayerScrimSeriesDetailPageState
   }
 
   void _snack(String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showPortalSnackBar(context, msg, isError: isError);
   }
 
   Future<void> _loadDetail({String? date}) async {
@@ -184,11 +178,72 @@ class _PlayerScrimSeriesDetailPageState
       gameName: series.gameName,
       slotLabel: slot.slotLabel,
       maxPlayersPerTeam: series.maxPlayersPerTeam,
+      whatsappNumber: series.whatsappNumber,
     );
     final res = await showScrimBookingSheet(context, ref: ref, session: adapted);
     if (!mounted || res == null) return;
     _snack(res.$2, isError: !res.$1);
-    if (res.$1) _loadDetail();
+    if (res.$1) {
+      if (series.whatsappNumber != null && series.whatsappNumber!.isNotEmpty) {
+        final msg = WhatsAppHelper.buildSubmittedMessage(
+          eventType: 'scrim',
+          eventName: series.name,
+          teamName: 'My Squad',
+          lobbyLabel: slot.slotLabel,
+          referenceCode: _extractRef(res.$2),
+        );
+        await _showWaDialog(series.whatsappNumber!, msg);
+      }
+      _loadDetail();
+    }
+  }
+
+  String _extractRef(String text) {
+    final m = RegExp(r'SX-[A-Z0-9]+').firstMatch(text.toUpperCase());
+    return m?.group(0) ?? 'Submitted';
+  }
+
+  Future<void> _showWaDialog(String waDigits, String message) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.cardBorder),
+        ),
+        title: const Text('Inform Organizer?', style: AppTextStyles.titleMedium),
+        content: const Text(
+          'Let the scrim organizer know your squad booking is submitted via WhatsApp.',
+          style: AppTextStyles.bodySmall,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              WhatsAppHelper.copyMessage(context, message);
+              Navigator.of(ctx).pop();
+            },
+            child: const Text('Copy Msg', style: AppTextStyles.link),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              WhatsAppHelper.openChat(
+                context,
+                whatsappDigits: waDigits,
+                message: message,
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF16A34A),
+              foregroundColor: Colors.white,
+            ),
+            icon: const WhatsAppIcon(size: 16),
+            label: const Text('WhatsApp'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _submitVote(ScrimPollEntity poll) async {
@@ -295,27 +350,13 @@ class _PlayerScrimSeriesDetailPageState
               child: CircularProgressIndicator(color: AppColors.primary),
             )
           : _error != null || d == null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.xl),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _error ?? 'Series not found.',
-                          style: AppTextStyles.bodyMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        ElevatedButton(
-                          onPressed: _loadDetail,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? PortalStateView.error(
+                  message: _error ?? 'Series not found.',
+                  onRetry: _loadDetail,
                 )
-              : Column(
+              : ResponsivePageBody(
+                  maxWidth: 1040,
+                  child: Column(
                   children: [
                     // ── Compact Series Hero ──
                     Container(
@@ -340,7 +381,7 @@ class _PlayerScrimSeriesDetailPageState
                               PlayerScrimChip(
                                 icon: Icons.sports_esports_outlined,
                                 label:
-                                    '${d.series.matchesPerSession} matches/slot',
+                                    '${d.series.matchesPerSession} matches/lobby',
                               ),
                               PlayerScrimChip(
                                 icon: Icons.groups_outlined,
@@ -367,6 +408,23 @@ class _PlayerScrimSeriesDetailPageState
                               ),
                             ),
                           ],
+                          if (d.series.whatsappNumber != null &&
+                              d.series.whatsappNumber!.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            WhatsAppSupportButton(
+                              height: 40,
+                              label: 'Chat with Organizer on WhatsApp',
+                              onTap: () => WhatsAppHelper.openChat(
+                                context,
+                                whatsappDigits: d.series.whatsappNumber!,
+                                message: WhatsAppHelper.buildInquiryMessage(
+                                  eventType: 'scrim',
+                                  eventName: d.series.name,
+                                  slug: d.series.slug,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -386,7 +444,7 @@ class _PlayerScrimSeriesDetailPageState
                           fontWeight: FontWeight.w800,
                         ),
                         tabs: [
-                          Tab(text: 'Slots (${d.slots.length})'),
+                          Tab(text: 'Lobbies (${d.slots.length})'),
                           const Tab(text: 'Standings'),
                           const Tab(text: 'Rules & Info'),
                           Tab(text: 'Polls (${d.polls.length})'),
@@ -406,6 +464,7 @@ class _PlayerScrimSeriesDetailPageState
                       ),
                     ),
                   ],
+                  ),
                 ),
     );
   }
@@ -518,7 +577,7 @@ class _PlayerScrimSeriesDetailPageState
                 border: Border.all(color: AppColors.cardBorder),
               ),
               child: const Text(
-                'No slots scheduled for this date. Try another date with a green dot.',
+                'No lobbies scheduled for this date. Try another date with a green dot.',
                 style: AppTextStyles.bodyMedium,
                 textAlign: TextAlign.center,
               ),
@@ -632,9 +691,26 @@ class _PlayerScrimSeriesDetailPageState
                           icon: const Icon(Icons.flash_on_rounded, size: 15),
                           label: Text(
                             slot.bookable
-                                ? 'Book Slot'
+                                ? 'Book Lobby'
                                 : (slot.notBookableReason ?? 'Unavailable'),
                           ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PlayerScrimLobbyDetailPage(
+                                sessionId: slot.id,
+                                initialTitle: slot.slotLabel,
+                                seriesName: d.series.name,
+                              ),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.schedule_rounded,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                          label: const Text('Matches & Details'),
                         ),
                         if (slot.participants.isNotEmpty)
                           OutlinedButton.icon(
@@ -968,7 +1044,7 @@ class _PlayerScrimSeriesDetailPageState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Daily Slot Schedule', style: AppTextStyles.titleMedium),
+                const Text('Daily Lobby Schedule', style: AppTextStyles.titleMedium),
                 const SizedBox(height: 8),
                 ...d.series.slots.map(
                   (sl) => Padding(

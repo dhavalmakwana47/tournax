@@ -7,6 +7,8 @@ abstract interface class PlayerTournamentRepository {
     int perPage = 15,
     String? status,
     String? search,
+    int? gameId,
+    bool? registrationOpen,
   });
 
   Future<PaginatedResult<TournamentEntity>> getParticipatedTournaments({

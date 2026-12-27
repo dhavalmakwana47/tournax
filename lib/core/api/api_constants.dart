@@ -21,6 +21,7 @@ abstract final class ApiConstants {
 
   // Public / Shared Auth & Profile Endpoints
   static const String logError = '/log-error';
+  static const String supportContact = '/support/contact';
   static const String login = '/login';
   static const String googleAuth = '/auth/google';
   static const String webHandoff = '/auth/web-handoff';
@@ -198,6 +199,9 @@ abstract final class ApiConstants {
   static const String playerDashboard = '/player/dashboard';
   static const String playerTournaments = '/player/tournaments';
   static const String playerTournamentsShow = '/player/tournaments/show';
+  static const String playerTournamentsDetail = '/player/tournaments/detail';
+  static const String playerTournamentsPollsVote =
+      '/player/tournaments/polls/vote';
   static const String playerTournamentsJoin = '/player/tournaments/join';
   static const String playerTournamentsLeave = '/player/tournaments/leave';
   static const String playerTournamentsParticipated =
@@ -209,6 +213,8 @@ abstract final class ApiConstants {
       '/player/participation-requests/form';
   static const String playerParticipationRequestsSubmit =
       '/player/participation-requests/submit';
+  static const String playerParticipationRequestsCancel =
+      '/player/participation-requests/cancel';
   static const String playerParticipationRequestsLookup =
       '/player/participation-requests/lookup';
 
@@ -221,6 +227,7 @@ abstract final class ApiConstants {
   static const String playerSquadsClaim = '/player/squads/claim';
   static const String playerSquadsClaimToken = '/player/squads/claim-token';
   static const String playerPlayersSearch = '/player/players/search';
+  static const String playerPublicProfile = '/player/players/profile';
 
   static const String playerGameProfiles = '/player/game-profiles';
   static const String playerGameProfilesDelete = '/player/game-profiles/delete';
@@ -228,6 +235,7 @@ abstract final class ApiConstants {
   static const String playerMatches = '/player/matches';
   static const String playerMatchesShow = '/player/matches/show';
   static const String playerMatchesSubmissions = '/player/matches/submissions';
+  static const String playerCalendar = '/player/calendar';
   static const String playerTournamentCheckIn = '/player/tournaments/check-in';
 
   static const String playerStats = '/player/stats';
@@ -238,6 +246,7 @@ abstract final class ApiConstants {
       '/player/scrims/series/standings';
   static const String playerScrimsPollsVote = '/player/scrims/polls/vote';
   static const String playerScrimsSessions = '/player/scrims/sessions';
+  static const String playerScrimsLobby = '/player/scrims/lobby';
   static const String playerScrimsBook = '/player/scrims/book';
   static const String playerScrimsBookings = '/player/scrims/bookings';
   static const String playerScrimsBookingsCancel =

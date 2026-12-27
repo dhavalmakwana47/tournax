@@ -221,7 +221,7 @@ class _OrganizerScrimsPageState extends ConsumerState<OrganizerScrimsPage> {
                       color: AppColors.textPrimary,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Search series, game, mode, or slot...',
+                      hintText: 'Search series, game, mode, or lobby...',
                       prefixIcon: const Icon(
                         Icons.search_rounded,
                         size: 20,
@@ -395,7 +395,7 @@ class _OrganizerScrimsPageState extends ConsumerState<OrganizerScrimsPage> {
                 Text(
                   hasFilter
                       ? 'Try clearing your search or switching the status filter.'
-                      : 'Create daily or weekly scrims with automated time slots, room credentials, and team approvals.',
+                      : 'Create daily or weekly scrims with automated lobbies, room credentials, and team approvals.',
                   style: AppTextStyles.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -636,7 +636,7 @@ class _SeriesCard extends StatelessWidget {
                             value: 'generate',
                             child: _MenuRow(
                               icon: Icons.auto_awesome_rounded,
-                              label: 'Generate 14d Slots',
+                              label: 'Generate 14d Lobbies',
                               color: AppColors.primary,
                             ),
                           ),
@@ -711,7 +711,7 @@ class _SeriesCard extends StatelessWidget {
                     ),
                     ScrimMetaChip(
                       icon: Icons.shield_outlined,
-                      label: '${series.maxTeamsPerSlot} teams/slot',
+                      label: '${series.maxTeamsPerSlot} teams/lobby',
                     ),
                     ScrimMetaChip(
                       icon: series.autoConfirm
@@ -782,7 +782,7 @@ class _SeriesCard extends StatelessWidget {
                           Align(
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              '+${activeSlots.length - 2} more active slot(s)',
+                              '+${activeSlots.length - 2} more active lobby(ies)',
                               style: AppTextStyles.bodySmall.copyWith(
                                 fontSize: 10,
                                 color: AppColors.textSecondary,

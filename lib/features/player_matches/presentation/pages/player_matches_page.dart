@@ -5,11 +5,19 @@ import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/player_match_entity.dart';
 import '../controller/player_match_controller.dart';
 
 class PlayerMatchesPage extends ConsumerStatefulWidget {
-  const PlayerMatchesPage({super.key});
+  const PlayerMatchesPage({
+    super.key,
+    this.tournamentId,
+    this.tournamentName,
+  });
+
+  final int? tournamentId;
+  final String? tournamentName;
 
   @override
   ConsumerState<PlayerMatchesPage> createState() => _PlayerMatchesPageState();
@@ -25,6 +33,9 @@ class _PlayerMatchesPageState extends ConsumerState<PlayerMatchesPage> {
     Future.microtask(
       () => ref.read(playerMatchControllerProvider.notifier).fetch(
             status: 'all',
+            tournamentId: widget.tournamentId,
+            tournamentName: widget.tournamentName,
+            updateTournament: true,
           ),
     );
   }
@@ -50,56 +61,124 @@ class _PlayerMatchesPageState extends ConsumerState<PlayerMatchesPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        title: const Text('Match Center', style: AppTextStyles.titleMedium),
+        title: Text(
+          state.tournamentId != null
+              ? (state.tournamentName ?? 'Tournament Matches')
+              : 'Match Center',
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: SafeArea(
         top: false,
         child: Column(
           children: [
-            Container(
-              color: AppColors.surface,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.sm + 4,
+            if (state.tournamentId != null)
+              Container(
+                width: double.infinity,
+                color: AppColors.primary.withValues(alpha: 0.12),
+                child: ResponsivePageBody(
+                  maxWidth: 960,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: PortalBreakpoints.horizontalPadding(context),
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.filter_alt_rounded,
+                          size: 15,
+                          color: AppColors.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Filtered: ${state.tournamentName ?? 'Tournament #${state.tournamentId}'}',
+                            style: AppTextStyles.bodySmall.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => notifier.fetch(
+                            status: state.selectedStatus,
+                            tournamentId: null,
+                            tournamentName: null,
+                            updateTournament: true,
+                          ),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          child: const Text(
+                            'Show All',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _Chip(
-                      label: 'All',
-                      count: state.summary.totalCount,
-                      selected: state.selectedStatus == 'all',
-                      color: AppColors.primary,
-                      onTap: () => notifier.fetch(status: 'all'),
+            Container(
+              width: double.infinity,
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(
+                  bottom: BorderSide(color: AppColors.divider, width: 1),
+                ),
+              ),
+              child: ResponsivePageBody(
+                maxWidth: 960,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: PortalBreakpoints.horizontalPadding(context),
+                    vertical: AppSpacing.sm + 4,
+                  ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _Chip(
+                          label: 'All',
+                          count: state.summary.totalCount,
+                          selected: state.selectedStatus == 'all',
+                          color: AppColors.primary,
+                          onTap: () => notifier.fetch(status: 'all'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _Chip(
+                          label: 'Live',
+                          count: state.summary.liveCount,
+                          selected: state.selectedStatus == 'live',
+                          color: AppColors.liveStatus,
+                          onTap: () => notifier.fetch(status: 'live'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _Chip(
+                          label: 'Upcoming',
+                          count: state.summary.upcomingCount,
+                          selected: state.selectedStatus == 'upcoming',
+                          color: AppColors.upcomingStatus,
+                          onTap: () => notifier.fetch(status: 'upcoming'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _Chip(
+                          label: 'Completed',
+                          count: state.summary.completedCount,
+                          selected: state.selectedStatus == 'completed',
+                          color: AppColors.completedStatus,
+                          onTap: () => notifier.fetch(status: 'completed'),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _Chip(
-                      label: 'Live',
-                      count: state.summary.liveCount,
-                      selected: state.selectedStatus == 'live',
-                      color: AppColors.liveStatus,
-                      onTap: () => notifier.fetch(status: 'live'),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _Chip(
-                      label: 'Upcoming',
-                      count: state.summary.upcomingCount,
-                      selected: state.selectedStatus == 'upcoming',
-                      color: AppColors.upcomingStatus,
-                      onTap: () => notifier.fetch(status: 'upcoming'),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _Chip(
-                      label: 'Completed',
-                      count: state.summary.completedCount,
-                      selected: state.selectedStatus == 'completed',
-                      color: AppColors.completedStatus,
-                      onTap: () => notifier.fetch(status: 'completed'),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -108,7 +187,10 @@ class _PlayerMatchesPageState extends ConsumerState<PlayerMatchesPage> {
                 onRefresh: () => notifier.fetch(refresh: true),
                 color: AppColors.primary,
                 backgroundColor: AppColors.cardBackground,
-                child: _buildBody(state),
+                child: ResponsivePageBody(
+                  maxWidth: 960,
+                  child: _buildBody(state),
+                ),
               ),
             ),
           ],
@@ -125,73 +207,24 @@ class _PlayerMatchesPageState extends ConsumerState<PlayerMatchesPage> {
     }
 
     if (state.errorMessage != null && state.matches.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                color: AppColors.error,
-                size: 48,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                state.errorMessage!,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ElevatedButton(
-                onPressed: () =>
-                    ref.read(playerMatchControllerProvider.notifier).fetch(
-                          refresh: true,
-                        ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                ),
-                child: const Text('Retry', style: AppTextStyles.labelLarge),
-              ),
-            ],
-          ),
-        ),
+      return PortalStateView.error(
+        message: state.errorMessage!,
+        onRetry: () => ref
+            .read(playerMatchControllerProvider.notifier)
+            .fetch(refresh: true),
       );
     }
 
     if (state.matches.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        children: [
-          const SizedBox(height: AppSpacing.xxl),
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.cardBorder),
-            ),
-            child: const Column(
-              children: [
-                Icon(
-                  Icons.sports_esports_outlined,
-                  size: 48,
-                  color: AppColors.textSecondary,
-                ),
-                SizedBox(height: AppSpacing.md),
-                Text(
-                  'No matches scheduled yet',
-                  style: AppTextStyles.titleMedium,
-                ),
-                SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Once your squad is assigned to a match lobby, room info and scorecards will appear here.',
-                  style: AppTextStyles.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+        children: const [
+          SizedBox(height: 48),
+          PortalStateView(
+            icon: Icons.sports_esports_outlined,
+            title: 'No matches scheduled yet',
+            message:
+                'Once your squad is assigned to a match lobby, room info and scorecards will appear here.',
           ),
         ],
       );

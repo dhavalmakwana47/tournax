@@ -18,9 +18,14 @@ class ParticipationRequestRepositoryImpl
   Future<ParticipationTrackerEntity> getRequests({
     String status = 'all',
     int page = 1,
+    String? search,
   }) async {
     if (!await networkInfo.isConnected) throw ApiException.noInternet();
-    return remoteDatasource.getRequests(status: status, page: page);
+    return remoteDatasource.getRequests(
+      status: status,
+      page: page,
+      search: search,
+    );
   }
 
   @override
@@ -44,8 +49,14 @@ class ParticipationRequestRepositoryImpl
   }
 
   @override
+  Future<String> cancelRequest(int requestId) async {
+    if (!await networkInfo.isConnected) throw ApiException.noInternet();
+    return remoteDatasource.cancelRequest(requestId);
+  }
+
+  @override
   Future<ParticipationLookupResultEntity> lookupByCode({
-    required int tournamentId,
+    int? tournamentId,
     required String referenceCode,
   }) async {
     if (!await networkInfo.isConnected) throw ApiException.noInternet();

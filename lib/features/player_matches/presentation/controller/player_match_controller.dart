@@ -11,6 +11,8 @@ class PlayerMatchState extends Equatable {
     this.summary = const MatchCenterSummaryEntity(),
     this.matches = const [],
     this.selectedStatus = 'all',
+    this.tournamentId,
+    this.tournamentName,
     this.currentPage = 1,
     this.lastPage = 1,
     this.isLoading = false,
@@ -23,6 +25,8 @@ class PlayerMatchState extends Equatable {
   final MatchCenterSummaryEntity summary;
   final List<PlayerMatchEntity> matches;
   final String selectedStatus;
+  final int? tournamentId;
+  final String? tournamentName;
   final int currentPage;
   final int lastPage;
   final bool isLoading;
@@ -37,6 +41,9 @@ class PlayerMatchState extends Equatable {
     MatchCenterSummaryEntity? summary,
     List<PlayerMatchEntity>? matches,
     String? selectedStatus,
+    int? tournamentId,
+    String? tournamentName,
+    bool clearTournament = false,
     int? currentPage,
     int? lastPage,
     bool? isLoading,
@@ -50,6 +57,10 @@ class PlayerMatchState extends Equatable {
         summary: summary ?? this.summary,
         matches: matches ?? this.matches,
         selectedStatus: selectedStatus ?? this.selectedStatus,
+        tournamentId:
+            clearTournament ? null : (tournamentId ?? this.tournamentId),
+        tournamentName:
+            clearTournament ? null : (tournamentName ?? this.tournamentName),
         currentPage: currentPage ?? this.currentPage,
         lastPage: lastPage ?? this.lastPage,
         isLoading: isLoading ?? this.isLoading,
@@ -64,6 +75,8 @@ class PlayerMatchState extends Equatable {
         summary,
         matches,
         selectedStatus,
+        tournamentId,
+        tournamentName,
         currentPage,
         lastPage,
         isLoading,
@@ -78,21 +91,37 @@ class PlayerMatchController extends Notifier<PlayerMatchState> {
   @override
   PlayerMatchState build() => const PlayerMatchState();
 
-  Future<void> fetch({String? status, bool refresh = false}) async {
+  Future<void> fetch({
+    String? status,
+    int? tournamentId,
+    String? tournamentName,
+    bool updateTournament = false,
+    bool refresh = false,
+  }) async {
     final target = status ?? state.selectedStatus;
-    final hasData = state.matches.isNotEmpty && status == null;
+    final effectiveTid =
+        updateTournament ? tournamentId : state.tournamentId;
+    final effectiveTname =
+        updateTournament ? tournamentName : state.tournamentName;
+    final hasData =
+        state.matches.isNotEmpty && status == null && !updateTournament;
 
     state = state.copyWith(
       selectedStatus: target,
+      tournamentId: effectiveTid,
+      tournamentName: effectiveTname,
+      clearTournament: updateTournament && effectiveTid == null,
       isLoading: !refresh || !hasData,
       isRefreshing: refresh && hasData,
       clearError: true,
     );
 
     try {
-      final page = await ref
-          .read(playerMatchRepositoryProvider)
-          .getMatches(status: target, page: 1);
+      final page = await ref.read(playerMatchRepositoryProvider).getMatches(
+            status: target,
+            page: 1,
+            tournamentId: effectiveTid,
+          );
       state = state.copyWith(
         summary: page.summary,
         matches: page.matches,
@@ -122,9 +151,11 @@ class PlayerMatchController extends Notifier<PlayerMatchState> {
     if (state.isLoadingMore || !state.hasMore || state.isLoading) return;
     state = state.copyWith(isLoadingMore: true);
     try {
-      final page = await ref
-          .read(playerMatchRepositoryProvider)
-          .getMatches(status: state.selectedStatus, page: state.currentPage + 1);
+      final page = await ref.read(playerMatchRepositoryProvider).getMatches(
+            status: state.selectedStatus,
+            page: state.currentPage + 1,
+            tournamentId: state.tournamentId,
+          );
       state = state.copyWith(
         summary: page.summary,
         matches: [...state.matches, ...page.matches],

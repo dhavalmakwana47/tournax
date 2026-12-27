@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/profile_entity.dart';
 import '../controller/profile_controller.dart';
 
@@ -52,75 +53,88 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     ref.listen(profileControllerProvider, (_, next) {
       if (next.updateStatus == UpdateStatus.success) {
         ref.read(profileControllerProvider.notifier).resetUpdateStatus();
+        showPortalSnackBar(context, 'Profile updated successfully.');
         Navigator.of(context).pop();
       }
     });
 
     final state = ref.watch(profileControllerProvider);
     final isLoading = state.updateStatus == UpdateStatus.loading;
+    final hPad = PortalBreakpoints.horizontalPadding(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Profile', style: AppTextStyles.headlineMedium),
-        backgroundColor: AppColors.background,
-        elevation: 0,
-      ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          children: [
-            _buildField(
-              controller: _nameController,
-              label: 'Name',
-              icon: Icons.person_outline_rounded,
-              error: state.fieldErrors['name'],
-              validator: (v) =>
-                  (v == null || v.trim().isEmpty) ? 'Name is required' : null,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            _buildField(
-              controller: _usernameController,
-              label: 'Username',
-              icon: Icons.alternate_email_rounded,
-              error: state.fieldErrors['username'],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            // Read-Only Email Field
-            _buildField(
-              controller: _emailController,
-              label: 'Email (Read-Only)',
-              icon: Icons.email_outlined,
-              suffixIcon: Icons.lock_outline_rounded,
-              enabled: false,
-            ),
-            if (state.errorMessage != null) ...[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                state.errorMessage!,
-                style: AppTextStyles.bodySmall.copyWith(color: AppColors.error),
-                textAlign: TextAlign.center,
-              ),
-            ],
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: isLoading ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                minimumSize: const Size.fromHeight(48),
-              ),
-              child: isLoading
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+      backgroundColor: AppColors.background,
+      appBar: AppBar(title: const Text('Edit Profile')),
+      body: SafeArea(
+        top: false,
+        child: ResponsivePageBody(
+          maxWidth: 640,
+          child: Form(
+            key: _formKey,
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.all(hPad),
+              children: [
+                PortalCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildField(
+                        controller: _nameController,
+                        label: 'Name',
+                        icon: Icons.person_outline_rounded,
+                        error: state.fieldErrors['name'],
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name is required'
+                            : null,
                       ),
-                    )
-                  : const Text('Save Changes'),
+                      const SizedBox(height: AppSpacing.md),
+                      _buildField(
+                        controller: _usernameController,
+                        label: 'Username',
+                        icon: Icons.alternate_email_rounded,
+                        error: state.fieldErrors['username'],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _buildField(
+                        controller: _emailController,
+                        label: 'Email (Read-Only)',
+                        icon: Icons.email_outlined,
+                        suffixIcon: Icons.lock_outline_rounded,
+                        enabled: false,
+                      ),
+                    ],
+                  ),
+                ),
+                if (state.errorMessage != null) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    state.errorMessage!,
+                    style:
+                        AppTextStyles.bodySmall.copyWith(color: AppColors.error),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                SizedBox(
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: isLoading ? null : _submit,
+                    child: isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Save Changes'),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

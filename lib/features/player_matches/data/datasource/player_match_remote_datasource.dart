@@ -13,6 +13,7 @@ abstract interface class PlayerMatchRemoteDatasource {
     String action = 'all',
     int page = 1,
     String? search,
+    int? tournamentId,
   });
 
   Future<PlayerMatchEntity> showMatch(int matchId);
@@ -45,6 +46,7 @@ class PlayerMatchRemoteDatasourceImpl implements PlayerMatchRemoteDatasource {
     String action = 'all',
     int page = 1,
     String? search,
+    int? tournamentId,
   }) async {
     try {
       final response = await _apiClient.post(
@@ -54,6 +56,8 @@ class PlayerMatchRemoteDatasourceImpl implements PlayerMatchRemoteDatasource {
           'type': type,
           'action': action,
           'page': page,
+          if (tournamentId != null && tournamentId > 0)
+            'tournament_id': tournamentId,
           if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
         },
       );

@@ -92,15 +92,18 @@ class TournamentStatusChip extends StatelessWidget {
     required this.dotColor,
     required this.isSelected,
     required this.onTap,
+    this.compact = false,
   });
 
   final String label;
   final Color dotColor;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final dotSize = compact ? 6.0 : 8.0;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeInOut,
@@ -110,7 +113,10 @@ class TournamentStatusChip extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 11 : 16,
+              vertical: compact ? 5 : 8,
+            ),
             decoration: BoxDecoration(
               color: isSelected ? AppColors.primary : AppColors.inputFill,
               borderRadius: BorderRadius.circular(20),
@@ -123,9 +129,9 @@ class TournamentStatusChip extends StatelessWidget {
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                        color: AppColors.primary.withValues(alpha: compact ? 0.25 : 0.35),
+                        blurRadius: compact ? 6 : 10,
+                        offset: Offset(0, compact ? 2 : 4),
                       )
                     ]
                   : [],
@@ -134,30 +140,30 @@ class TournamentStatusChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 8,
-                  height: 8,
+                  width: dotSize,
+                  height: dotSize,
                   decoration: BoxDecoration(
                     color: isSelected ? Colors.white : dotColor,
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
                         color: (isSelected ? Colors.white : dotColor)
-                            .withValues(alpha: 0.6),
-                        blurRadius: 4,
-                        spreadRadius: 1,
+                            .withValues(alpha: 0.55),
+                        blurRadius: 3,
+                        spreadRadius: 0.5,
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: compact ? 6 : 8),
                 Text(
                   label,
                   style: AppTextStyles.bodyMedium.copyWith(
                     color: isSelected
                         ? AppColors.textPrimary
                         : AppColors.textSecondary,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                    fontSize: compact ? 11.5 : 13,
                   ),
                 ),
               ],

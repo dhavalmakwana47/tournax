@@ -10,6 +10,7 @@ class ParticipationRequestState extends Equatable {
     this.counts = const ParticipationCountsEntity(),
     this.requests = const [],
     this.selectedStatus = 'all',
+    this.searchQuery = '',
     this.currentPage = 1,
     this.lastPage = 1,
     this.isLoading = false,
@@ -30,6 +31,7 @@ class ParticipationRequestState extends Equatable {
   final ParticipationCountsEntity counts;
   final List<ParticipationRequestEntity> requests;
   final String selectedStatus;
+  final String searchQuery;
   final int currentPage;
   final int lastPage;
   final bool isLoading;
@@ -54,6 +56,7 @@ class ParticipationRequestState extends Equatable {
     ParticipationCountsEntity? counts,
     List<ParticipationRequestEntity>? requests,
     String? selectedStatus,
+    String? searchQuery,
     int? currentPage,
     int? lastPage,
     bool? isLoading,
@@ -79,6 +82,7 @@ class ParticipationRequestState extends Equatable {
         counts: counts ?? this.counts,
         requests: requests ?? this.requests,
         selectedStatus: selectedStatus ?? this.selectedStatus,
+        searchQuery: searchQuery ?? this.searchQuery,
         currentPage: currentPage ?? this.currentPage,
         lastPage: lastPage ?? this.lastPage,
         isLoading: isLoading ?? this.isLoading,
@@ -104,6 +108,7 @@ class ParticipationRequestState extends Equatable {
         counts,
         requests,
         selectedStatus,
+        searchQuery,
         currentPage,
         lastPage,
         isLoading,
@@ -129,13 +134,16 @@ class ParticipationRequestController
 
   Future<void> fetchTracker({
     String? status,
+    String? search,
     bool refresh = false,
   }) async {
     final targetStatus = status ?? state.selectedStatus;
-    final hasData = state.requests.isNotEmpty && status == null;
+    final targetSearch = search ?? state.searchQuery;
+    final hasData = state.requests.isNotEmpty && status == null && search == null;
 
     state = state.copyWith(
       selectedStatus: targetStatus,
+      searchQuery: targetSearch,
       isLoading: !refresh || !hasData,
       isRefreshing: refresh && hasData,
       clearTrackerError: true,
@@ -144,7 +152,11 @@ class ParticipationRequestController
     try {
       final result = await ref
           .read(getParticipationRequestsUseCaseProvider)
-          .call(status: targetStatus, page: 1);
+          .call(
+            status: targetStatus,
+            page: 1,
+            search: targetSearch.isEmpty ? null : targetSearch,
+          );
 
       state = state.copyWith(
         counts: result.counts,
@@ -178,7 +190,11 @@ class ParticipationRequestController
     try {
       final result = await ref
           .read(getParticipationRequestsUseCaseProvider)
-          .call(status: state.selectedStatus, page: state.currentPage + 1);
+          .call(
+            status: state.selectedStatus,
+            page: state.currentPage + 1,
+            search: state.searchQuery.isEmpty ? null : state.searchQuery,
+          );
 
       state = state.copyWith(
         counts: result.counts,
@@ -261,8 +277,22 @@ class ParticipationRequestController
     }
   }
 
+  Future<(bool ok, String message)> cancelRequest(int requestId) async {
+    try {
+      final msg = await ref
+          .read(participationRequestRepositoryProvider)
+          .cancelRequest(requestId);
+      await fetchTracker(refresh: true);
+      return (true, msg);
+    } on ApiException catch (e) {
+      return (false, e.message);
+    } catch (_) {
+      return (false, 'Failed to withdraw application.');
+    }
+  }
+
   Future<ParticipationLookupResultEntity?> lookup({
-    required int tournamentId,
+    int? tournamentId,
     required String referenceCode,
   }) async {
     state = state.copyWith(isLookingUp: true, clearLookup: true);

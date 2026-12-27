@@ -133,7 +133,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
   GroupEntity _adapterGroup(OrgScrimSessionEntity session) => GroupEntity(
         id: session.groupId ?? session.id,
         roundId: 0,
-        name: session.slotLabel ?? 'Slot #${session.id}',
+        name: session.slotLabel ?? 'Lobby #${session.id}',
         displayOrder: 1,
         status: session.status,
       );
@@ -210,7 +210,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
     final timeRange = ScrimFormatters.formatTimeRange(startTime, endTime);
     final lines = <String>[
       '🏆 ${sr?.name ?? 'TournaX Scrims'}',
-      '🕒 ${session.slotLabel ?? 'Slot'}${timeRange != 'Time TBD' ? ' ($timeRange)' : ''}',
+      '🕒 ${session.slotLabel ?? 'Lobby'}${timeRange != 'Time TBD' ? ' ($timeRange)' : ''}',
       '',
       ...confirmed.asMap().entries.map((entry) {
         final b = entry.value;
@@ -264,9 +264,9 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
   Future<void> _onLock(OrgScrimSessionEntity s) async {
     final confirmed = await showScrimConfirmDialog(
       context,
-      title: 'Lock & Prepare Slot?',
+      title: 'Lock & Prepare Lobby?',
       message:
-          'Locking closes registration for "${s.slotLabel ?? 'this slot'}" and prepares lobbies/matches for confirmed teams.',
+          'Locking closes registration for "${s.slotLabel ?? 'this lobby'}" and prepares matches for confirmed teams.',
       confirmLabel: 'Lock & Prep',
       confirmColor: AppColors.warning,
       icon: Icons.lock_outline_rounded,
@@ -323,7 +323,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
       currentPointSystemId: s.pointsSystemId ?? sr?.pointSystemId,
       contextLabel: s.slotLabel != null
           ? '${s.slotLabel} scoring rules'
-          : 'Slot scoring rules',
+          : 'Lobby scoring rules',
     );
     if (!mounted || res == null) return;
     showScrimSnackBar(context, res.message, isError: !res.ok);
@@ -346,10 +346,10 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
   Future<void> _onDeleteSlot(OrgScrimSessionEntity s) async {
     final confirmed = await showScrimConfirmDialog(
       context,
-      title: 'Delete ${s.slotLabel ?? 'Slot'}?',
+      title: 'Delete ${s.slotLabel ?? 'Lobby'}?',
       message:
-          'This removes this slot and its scheduled matches. Slots with confirmed bookings cannot be deleted.',
-      confirmLabel: 'Delete Slot',
+          'This removes this lobby and its scheduled matches. Lobbies with confirmed bookings cannot be deleted.',
+      confirmLabel: 'Delete Lobby',
     );
     if (!confirmed || !mounted) return;
     final res = await ref
@@ -482,7 +482,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
       context,
       title: 'Delete $matchTitle?',
       message:
-          'This removes the match and its room credentials from this slot.',
+          'This removes the match and its room credentials from this lobby.',
       confirmLabel: 'Delete Match',
     );
     if (!confirmed || !mounted) return;
@@ -506,7 +506,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
       context,
       title: 'Approve All Pending?',
       message:
-          'Approve all pending bookings in ${s.slotLabel ?? 'this slot'} while capacity permits.',
+          'Approve all pending bookings in ${s.slotLabel ?? 'this lobby'} while capacity permits.',
       confirmLabel: 'Approve All',
       confirmColor: AppColors.success,
       icon: Icons.done_all_rounded,
@@ -549,7 +549,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
 
   void _copyPublicUrl(String url) {
     Clipboard.setData(ClipboardData(text: url));
-    showScrimSnackBar(context, 'Public slot leaderboard link copied!');
+    showScrimSnackBar(context, 'Public lobby leaderboard link copied!');
   }
 
   List<OrgScrimBookingEntity> _filteredBookings(OrgScrimSessionEntity s) {
@@ -583,7 +583,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
         backgroundColor: AppColors.background,
         appBar: AppBar(
           backgroundColor: AppColors.surface,
-          title: const Text('Slot Management'),
+          title: const Text('Lobby Management'),
         ),
         body: Center(
           child: state.isDetailLoading
@@ -592,7 +592,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text(
-                      'This slot is no longer available.',
+                      'This lobby is no longer available.',
                       style: AppTextStyles.bodyMedium,
                     ),
                     const SizedBox(height: AppSpacing.md),
@@ -630,7 +630,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              s.slotLabel ?? 'Slot #${s.id}',
+              s.slotLabel ?? 'Lobby #${s.id}',
               style: AppTextStyles.titleMedium,
               overflow: TextOverflow.ellipsis,
             ),
@@ -704,14 +704,14 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
                   value: 'edit',
                   child: _SlotMenuRow(
                     icon: Icons.edit_calendar_rounded,
-                    label: 'Edit Slot',
+                    label: 'Edit Lobby',
                   ),
                 ),
                 const PopupMenuItem(
                   value: 'points',
                   child: _SlotMenuRow(
                     icon: Icons.calculate_rounded,
-                    label: 'Slot Point System',
+                    label: 'Lobby Point System',
                     color: AppColors.accent,
                   ),
                 ),
@@ -727,7 +727,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
                   value: 'delete',
                   child: _SlotMenuRow(
                     icon: Icons.delete_outline_rounded,
-                    label: 'Delete Slot',
+                    label: 'Delete Lobby',
                     color: AppColors.error,
                   ),
                 ),
@@ -1098,7 +1098,7 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
           if (s.bookings.isEmpty)
             _buildEmptyBox(
               Icons.inbox_outlined,
-              'No bookings yet for this slot. Tap "Add Team" above to register manually.',
+              'No bookings yet for this lobby. Tap "Add Team" above to register manually.',
             )
           else if (filtered.isEmpty)
             _buildEmptyBox(

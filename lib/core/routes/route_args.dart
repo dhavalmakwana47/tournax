@@ -181,3 +181,12 @@ class TournamentApplyArgs {
   final String? tournamentName;
 }
 
+class PlayerMatchesArgs {
+  const PlayerMatchesArgs({
+    this.tournamentId,
+    this.tournamentName,
+  });
+  final int? tournamentId;
+  final String? tournamentName;
+}
+

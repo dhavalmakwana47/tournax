@@ -7,6 +7,7 @@ abstract interface class PlayerMatchRepository {
     String action = 'all',
     int page = 1,
     String? search,
+    int? tournamentId,
   });
 
   Future<PlayerMatchEntity> showMatch(int matchId);

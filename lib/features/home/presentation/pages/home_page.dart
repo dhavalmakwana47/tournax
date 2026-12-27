@@ -9,6 +9,7 @@ import '../../../../core/di/providers.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
 import '../../../organizer_dashboard/presentation/pages/organizer_dashboard_page.dart';
 import '../../../organizer_dashboard/presentation/pages/organizer_requests_page.dart';
@@ -97,28 +98,40 @@ class _HomePageState extends ConsumerState<HomePage> {
           ];
 
     final safeIndex = _currentIndex < pages.length ? _currentIndex : 0;
+    final useRail = PortalBreakpoints.useNavRail(context);
+    final bodyContent = IndexedStack(index: safeIndex, children: pages);
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _buildAppBar(),
-      body: IndexedStack(
-        index: safeIndex,
-        children: pages,
-      ),
+      body: useRail
+          ? Row(
+              children: [
+                _buildNavigationRail(isOrganizer, safeIndex),
+                const VerticalDivider(
+                  color: AppColors.divider,
+                  width: 1,
+                  thickness: 1,
+                ),
+                Expanded(child: bodyContent),
+              ],
+            )
+          : bodyContent,
       floatingActionButton: (isOrganizer && safeIndex == 1)
           ? FloatingActionButton(
               onPressed: () => context.pushNamed(AppRoutes.createTournament),
               backgroundColor: AppColors.primary,
-              elevation: 6,
+              elevation: 4,
               shape: const CircleBorder(),
               child: const Icon(
                 Icons.add_rounded,
                 color: AppColors.textPrimary,
-                size: 30,
+                size: 28,
               ),
             )
           : null,
-      bottomNavigationBar: _buildBottomNavigationBar(isOrganizer, safeIndex),
+      bottomNavigationBar:
+          useRail ? null : _buildBottomNavigationBar(isOrganizer, safeIndex),
     );
   }
 
@@ -126,13 +139,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   void _showWebsiteError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.error,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showPortalSnackBar(context, message, isError: true);
   }
 
   Future<void> _openWebsite() async {
@@ -168,68 +175,71 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   AppBar _buildAppBar() {
     return AppBar(
-      backgroundColor: AppColors.surface,
-      elevation: 0,
       automaticallyImplyLeading: false,
-      titleSpacing: AppSpacing.lg,
+      titleSpacing: AppSpacing.md,
       actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.md),
-          child: Center(
-            child: InkWell(
-              onTap: _openingWebsite ? null : _openWebsite,
-              borderRadius: BorderRadius.circular(20),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
+        Center(
+          child: InkWell(
+            onTap: _openingWebsite ? null : _openWebsite,
+            borderRadius: BorderRadius.circular(AppRadius.full),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(AppRadius.full),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.38),
                 ),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_openingWebsite)
-                      const SizedBox(
-                        width: 13,
-                        height: 13,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.primary,
-                        ),
-                      )
-                    else
-                      const Icon(
-                        Icons.open_in_new_rounded,
-                        size: 14,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_openingWebsite)
+                    const SizedBox(
+                      width: 13,
+                      height: 13,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
                         color: AppColors.primary,
                       ),
-                    const SizedBox(width: 5),
-                    const Text(
-                      'Website',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
-                      ),
+                    )
+                  else
+                    const Icon(
+                      Icons.open_in_new_rounded,
+                      size: 13.5,
+                      color: AppColors.primary,
                     ),
-                  ],
-                ),
+                  const SizedBox(width: 5),
+                  const Text(
+                    'Website',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
+        const SizedBox(width: 4),
+        IconButton(
+          tooltip: 'Settings',
+          onPressed: () => context.pushNamed(AppRoutes.settings),
+          icon: const Icon(
+            Icons.settings_outlined,
+            size: 21,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 6),
       ],
       title: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
@@ -240,11 +250,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               errorBuilder: (_, __, ___) => const Icon(
                 Icons.sports_esports_rounded,
                 color: AppColors.primary,
-                size: 28,
+                size: 26,
               ),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -252,26 +262,99 @@ class _HomePageState extends ConsumerState<HomePage> {
               Text(
                 'TOURNAX',
                 style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
                   color: AppColors.textPrimary,
-                  letterSpacing: 1.2,
+                  letterSpacing: 1.1,
                 ),
               ),
               Text(
                 'COMPETE. RANK. CONQUER',
                 style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
-                  letterSpacing: 0.8,
+                  letterSpacing: 0.7,
                 ),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNavigationRail(bool isOrganizer, int safeIndex) {
+    final destinations = isOrganizer
+        ? const [
+            NavigationRailDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard_rounded),
+              label: Text('Home'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.emoji_events_outlined),
+              selectedIcon: Icon(Icons.emoji_events_rounded),
+              label: Text('Events'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.assignment_outlined),
+              selectedIcon: Icon(Icons.assignment_rounded),
+              label: Text('Requests'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: Text('Profile'),
+            ),
+          ]
+        : const [
+            NavigationRailDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard_rounded),
+              label: Text('Home'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.emoji_events_outlined),
+              selectedIcon: Icon(Icons.emoji_events_rounded),
+              label: Text('Events'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.groups_outlined),
+              selectedIcon: Icon(Icons.groups_rounded),
+              label: Text('Squads'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.assignment_outlined),
+              selectedIcon: Icon(Icons.assignment_rounded),
+              label: Text('Requests'),
+            ),
+            NavigationRailDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: Text('Profile'),
+            ),
+          ];
+
+    return NavigationRail(
+      selectedIndex: safeIndex,
+      onDestinationSelected: (index) => setState(() => _currentIndex = index),
+      backgroundColor: AppColors.surface,
+      labelType: NavigationRailLabelType.all,
+      indicatorColor: AppColors.primary.withValues(alpha: 0.16),
+      selectedIconTheme: const IconThemeData(color: AppColors.primary),
+      unselectedIconTheme: const IconThemeData(color: AppColors.textSecondary),
+      selectedLabelTextStyle: const TextStyle(
+        color: AppColors.primary,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w700,
+      ),
+      unselectedLabelTextStyle: const TextStyle(
+        color: AppColors.textSecondary,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w500,
+      ),
+      destinations: destinations,
     );
   }
 

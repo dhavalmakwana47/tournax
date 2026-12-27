@@ -36,9 +36,77 @@ class TournamentCard extends StatelessWidget {
     'https://tournax.in/tournament_bg/bgmi_notext_8.png', // Champions Trophy
   ];
 
+  bool get _isBgmiOrPubg {
+    final g = '${tournament.gameName ?? ''} ${tournament.name}'.toLowerCase();
+    if (tournament.gameName != null && tournament.gameName!.trim().isNotEmpty) {
+      return g.contains('bgmi') ||
+          g.contains('pubg') ||
+          g.contains('battlegrounds');
+    }
+    return g.contains('bgmi') || g.contains('pubg') || g.contains('battlegrounds');
+  }
+
   String get _bannerUrl {
     final index = (tournament.id.abs()) % _bannerImages.length;
     return _bannerImages[index];
+  }
+
+  Widget _buildGameArtworkFallback() {
+    final game = (tournament.gameName ?? '').trim();
+    final label = game.isEmpty ? 'ESPORTS' : game.toUpperCase();
+    final lower = game.toLowerCase();
+    final (Color c1, Color c2, IconData icon) = switch (true) {
+      _ when lower.contains('valorant') => (
+          const Color(0xFF4A1525),
+          const Color(0xFF1A1120),
+          Icons.gps_fixed_rounded,
+        ),
+      _ when lower.contains('free fire') || lower.contains('ff') => (
+          const Color(0xFF4A2A0C),
+          const Color(0xFF1A1512),
+          Icons.local_fire_department_rounded,
+        ),
+      _ when lower.contains('cod') || lower.contains('call of duty') => (
+          const Color(0xFF1D352B),
+          const Color(0xFF10181A),
+          Icons.military_tech_rounded,
+        ),
+      _ => (
+          const Color(0xFF2B1C4A),
+          const Color(0xFF11131D),
+          Icons.sports_esports_rounded,
+        ),
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [c1, c2],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      padding: const EdgeInsets.all(8),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 32, color: Colors.white.withValues(alpha: 0.9)),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              color: Colors.white70,
+              letterSpacing: 0.8,
+            ),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
   }
 
   // Derive dynamic stage & progress from API stages object
@@ -218,26 +286,15 @@ class TournamentCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    AppCachedNetworkImage(
-                      imageUrl: _bannerUrl,
-                      fit: BoxFit.cover,
-                      errorWidget: (context, error, stackTrace) => Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [AppColors.surface, AppColors.cardBackground],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                        ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.sports_esports_rounded,
-                            size: 40,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ),
+                    if (_isBgmiOrPubg)
+                      AppCachedNetworkImage(
+                        imageUrl: _bannerUrl,
+                        fit: BoxFit.cover,
+                        errorWidget: (context, error, stackTrace) =>
+                            _buildGameArtworkFallback(),
+                      )
+                    else
+                      _buildGameArtworkFallback(),
                     // Dark gradient overlay for smooth visual blending
                     Container(
                       decoration: BoxDecoration(

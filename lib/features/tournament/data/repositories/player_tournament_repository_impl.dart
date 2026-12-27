@@ -35,6 +35,14 @@ class PlayerTournamentRepositoryImpl implements PlayerTournamentRepository {
         leaderboardType: m.leaderboardType,
         rules: m.rules,
         createdAt: m.createdAt,
+        gameId: m.gameId,
+        gameName: m.gameName,
+        registeredTeamsCount: m.registeredTeamsCount,
+        stagesCount: m.stagesCount,
+        registrationIsOpen: m.registrationIsOpen,
+        registrationLabel: m.registrationLabel,
+        organizationName: m.organizationName,
+        whatsappNumber: m.whatsappNumber,
       );
 
   @override
@@ -43,6 +51,8 @@ class PlayerTournamentRepositoryImpl implements PlayerTournamentRepository {
     int perPage = 15,
     String? status,
     String? search,
+    int? gameId,
+    bool? registrationOpen,
   }) async {
     if (!await networkInfo.isConnected) throw ApiException.noInternet();
     final res = await remoteDatasource.getPublicTournaments(
@@ -50,6 +60,8 @@ class PlayerTournamentRepositoryImpl implements PlayerTournamentRepository {
       perPage: perPage,
       status: status,
       search: search,
+      gameId: gameId,
+      registrationOpen: registrationOpen,
     );
     return PaginatedResult<TournamentEntity>(
       items: res.items.map(_toEntity).toList(),

@@ -315,10 +315,10 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
     }
 
     if (_slots.isEmpty) {
-      slotsErr = 'Add at least one time slot.';
+      slotsErr = 'Add at least one lobby.';
       ok = false;
     } else if (_slots.every((s) => !s.isActive)) {
-      slotsErr = 'Keep at least one time slot active.';
+      slotsErr = 'Keep at least one lobby active.';
       ok = false;
     } else {
       for (var i = 0; i < _slots.length; i++) {
@@ -326,12 +326,12 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
         final startMin = ScrimFormatters.parseMinutes(s.startTime);
         final endMin = ScrimFormatters.parseMinutes(s.endTime);
         if (startMin == null || endMin == null) {
-          slotsErr = 'Slot ${i + 1}: Choose valid start and end times.';
+          slotsErr = 'Lobby ${i + 1}: Choose valid start and end times.';
           ok = false;
           break;
         }
         if (startMin == endMin) {
-          slotsErr = 'Slot ${i + 1}: Start and end time cannot be the same.';
+          slotsErr = 'Lobby ${i + 1}: Start and end time cannot be the same.';
           ok = false;
           break;
         }

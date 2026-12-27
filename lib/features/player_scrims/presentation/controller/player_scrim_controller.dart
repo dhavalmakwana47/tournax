@@ -220,6 +220,7 @@ class PlayerScrimController extends Notifier<PlayerScrimState> {
       selectedTab: 0,
       selectedSeriesId: seriesId,
       clearSelectedSeriesId: seriesId == null,
+      clearSelectedDate: seriesId != null,
       isLoading: true,
       clearError: true,
     );

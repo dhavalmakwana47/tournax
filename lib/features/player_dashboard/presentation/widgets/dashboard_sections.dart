@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/player_dashboard_entity.dart';
 
 class DashboardSectionHeader extends StatelessWidget {
@@ -19,26 +20,10 @@ class DashboardSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 18, color: AppColors.primary),
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Expanded(
-            child: Text(
-              title,
-              style: AppTextStyles.titleMedium.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.2,
-              ),
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
+    return PortalSectionHeader(
+      title: title,
+      icon: icon,
+      trailing: trailing,
     );
   }
 }
@@ -54,80 +39,96 @@ class DashboardKpiGrid extends StatelessWidget {
         ? '#${kpis.avgFinish!.toStringAsFixed(kpis.avgFinish! % 1 == 0 ? 0 : 1)}'
         : '--';
 
-    return Column(
-      children: [
-        Row(
+    final cards = [
+      _KpiCard(
+        label: 'Active Events',
+        value: '${kpis.activeTournaments}',
+        icon: Icons.emoji_events_rounded,
+        color: AppColors.primary,
+      ),
+      _KpiCard(
+        label: 'Matches Played',
+        value: '${kpis.matchesPlayed}',
+        icon: Icons.sports_esports_rounded,
+        color: AppColors.upcomingStatus,
+      ),
+      _KpiCard(
+        label: 'Total Kills',
+        value: '${kpis.totalKills}',
+        icon: Icons.gps_fixed_rounded,
+        color: AppColors.error,
+      ),
+      _KpiCard(
+        label: 'Avg Finish',
+        value: avgFinishText,
+        icon: Icons.leaderboard_rounded,
+        color: AppColors.success,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 680;
+        return Column(
           children: [
-            Expanded(
-              child: _KpiCard(
-                label: 'Active Tournaments',
-                value: '${kpis.activeTournaments}',
-                icon: Icons.emoji_events_rounded,
-                color: AppColors.primary,
+            if (wide)
+              Row(
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    Expanded(child: cards[i]),
+                    if (i < cards.length - 1)
+                      const SizedBox(width: AppSpacing.sm + 2),
+                  ],
+                ],
+              )
+            else ...[
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: AppSpacing.sm + 2),
+                  Expanded(child: cards[1]),
+                ],
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm + 2),
-            Expanded(
-              child: _KpiCard(
-                label: 'Matches Played',
-                value: '${kpis.matchesPlayed}',
-                icon: Icons.sports_esports_rounded,
-                color: AppColors.upcomingStatus,
+              const SizedBox(height: AppSpacing.sm + 2),
+              Row(
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: AppSpacing.sm + 2),
+                  Expanded(child: cards[3]),
+                ],
               ),
+            ],
+            const SizedBox(height: AppSpacing.sm + 2),
+            Row(
+              children: [
+                Expanded(
+                  child: _MiniStatChip(
+                    label: 'Damage',
+                    value: '${kpis.totalDamage}',
+                    color: AppColors.warning,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _MiniStatChip(
+                    label: 'Pending',
+                    value: '${kpis.pendingApplications}',
+                    color: AppColors.draftStatus,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: _MiniStatChip(
+                    label: 'Approved',
+                    value: '${kpis.approvedApplications}',
+                    color: AppColors.success,
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-        const SizedBox(height: AppSpacing.sm + 2),
-        Row(
-          children: [
-            Expanded(
-              child: _KpiCard(
-                label: 'Total Kills',
-                value: '${kpis.totalKills}',
-                icon: Icons.gps_fixed_rounded,
-                color: AppColors.error,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm + 2),
-            Expanded(
-              child: _KpiCard(
-                label: 'Avg Finish',
-                value: avgFinishText,
-                icon: Icons.leaderboard_rounded,
-                color: AppColors.success,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.sm + 2),
-        Row(
-          children: [
-            Expanded(
-              child: _MiniStatChip(
-                label: 'Damage',
-                value: '${kpis.totalDamage}',
-                color: AppColors.warning,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _MiniStatChip(
-                label: 'Pending',
-                value: '${kpis.pendingApplications}',
-                color: AppColors.draftStatus,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: _MiniStatChip(
-                label: 'Approved',
-                value: '${kpis.approvedApplications}',
-                color: AppColors.success,
-              ),
-            ),
-          ],
-        ),
-      ],
+        );
+      },
     );
   }
 }

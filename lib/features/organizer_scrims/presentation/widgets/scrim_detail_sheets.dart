@@ -115,7 +115,7 @@ class _PublishRoomSheetState extends ConsumerState<_PublishRoomSheet> {
     final matchTitle = widget.match != null
         ? (widget.match!.name ??
             'Match #${widget.match!.matchNumber ?? widget.match!.id}')
-        : 'All Matches in ${widget.session.slotLabel ?? 'Slot'}';
+        : 'All Matches in ${widget.session.slotLabel ?? 'Lobby'}';
 
     return Padding(
       padding: EdgeInsets.fromLTRB(

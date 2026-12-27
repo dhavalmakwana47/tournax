@@ -9,6 +9,11 @@ part of 'tournament_model.dart';
 TournamentModel _$TournamentModelFromJson(Map<String, dynamic> json) {
   final settings = json['settings'] as Map<String, dynamic>? ?? {};
   final stagesJson = json['stages'] as Map<String, dynamic>?;
+  final gameJson = json['game'] as Map<String, dynamic>?;
+  final registrationJson = json['registration'] as Map<String, dynamic>?;
+  final organizerJson = json['organizer'] as Map<String, dynamic>?;
+  final orgName = organizerJson?['organization_name'] as String?;
+  final organizerFallback = organizerJson?['name'] as String?;
   return TournamentModel(
     id: (json['id'] as num).toInt(),
     name: json['name'] as String,
@@ -31,6 +36,20 @@ TournamentModel _$TournamentModelFromJson(Map<String, dynamic> json) {
     createdAt: json['created_at'] as String?,
     stages:
         stagesJson != null ? TournamentStagesModel.fromJson(stagesJson) : null,
+    gameId: (json['game_id'] as num?)?.toInt() ??
+        (gameJson?['id'] as num?)?.toInt(),
+    gameName: gameJson?['name'] as String?,
+    registeredTeamsCount:
+        (json['registered_teams_count'] as num?)?.toInt() ??
+            (registrationJson?['joined_teams_count'] as num?)?.toInt(),
+    stagesCount: (json['stages_count'] as num?)?.toInt(),
+    registrationIsOpen: registrationJson?['is_open'] as bool? ?? false,
+    registrationLabel: registrationJson?['public_label'] as String?,
+    organizationName:
+        (orgName != null && orgName.trim().isNotEmpty) ? orgName : organizerFallback,
+    whatsappNumber: (json['whatsapp_number']?.toString().trim().isNotEmpty ?? false)
+        ? json['whatsapp_number'].toString().trim()
+        : null,
   );
 }
 
@@ -56,6 +75,7 @@ Map<String, dynamic> _$TournamentModelToJson(TournamentModel instance) =>
       'rules': instance.rules,
       'created_at': instance.createdAt,
       'stages': instance.stages?.toJson(),
+      'whatsapp_number': instance.whatsappNumber,
     };
 
 Map<String, dynamic> _$TournamentStagesModelToJson(

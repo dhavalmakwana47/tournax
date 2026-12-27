@@ -249,7 +249,7 @@ class _OrganizerDashboardPageState
                           style: AppTextStyles.titleMedium,
                         ),
                         Text(
-                          'Series, sessions, bookings, lock & room credentials',
+                          'Series, lobbies, bookings, lock & room credentials',
                           style: AppTextStyles.bodySmall,
                         ),
                       ],

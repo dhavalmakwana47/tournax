@@ -96,11 +96,13 @@ abstract final class ParticipationRequestModel {
   }
 
   static ParticipationPlayerEntity parsePlayer(Map<String, dynamic> json) {
+    final rawRole = _toStringOrNull(json['role'])?.toLowerCase();
     return ParticipationPlayerEntity(
       userId: _toIntOrNull(json['user_id']),
+      username: _toStringOrNull(json['username']),
       name: _toStringOrNull(json['name']) ?? '',
       gameUid: _toStringOrNull(json['game_uid']),
-      role: _toStringOrNull(json['role']) ?? 'fragger',
+      role: rawRole ?? 'fragger',
       country: _toStringOrNull(json['country']),
     );
   }
@@ -115,6 +117,8 @@ abstract final class ParticipationRequestModel {
       tournamentId: _toInt(tournament['id']),
       tournamentName: _toStringOrNull(tournament['name']) ?? 'Tournament',
       tournamentSlug: _toStringOrNull(tournament['slug']),
+      whatsappNumber: _toStringOrNull(tournament['whatsapp_number']),
+      gameId: _toIntOrNull(tournament['game_id']),
       game: _toStringOrNull(tournament['game']),
       mode: _toStringOrNull(tournament['mode']),
       status: _toStringOrNull(tournament['status']),
