@@ -6,6 +6,7 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/team_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../controller/team_controller.dart';
@@ -20,6 +21,10 @@ class TeamListPage extends ConsumerStatefulWidget {
 }
 
 class _TeamListPageState extends ConsumerState<TeamListPage> {
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+  int? _deletingTeamId;
+
   @override
   void initState() {
     super.initState();
@@ -28,6 +33,12 @@ class _TeamListPageState extends ConsumerState<TeamListPage> {
           .read(teamControllerProvider(widget.tournament.id).notifier)
           .fetchTeams();
     });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -77,7 +88,13 @@ class _TeamListPageState extends ConsumerState<TeamListPage> {
           ),
         ],
       ),
-      body: _buildBody(state),
+      body: SafeArea(
+        top: false,
+        child: ResponsivePageBody(
+          maxWidth: 960,
+          child: _buildBody(state),
+        ),
+      ),
     );
   }
 
@@ -100,29 +117,106 @@ class _TeamListPageState extends ConsumerState<TeamListPage> {
               .read(teamControllerProvider(widget.tournament.id).notifier)
               .fetchTeams(),
         ),
-      TeamListStatus.success => RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: () => ref
-              .read(teamControllerProvider(widget.tournament.id).notifier)
-              .fetchTeams(),
-          child: ListView.builder(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            itemCount: state.teams.length,
-            itemBuilder: (_, i) => _TeamCard(
-              team: state.teams[i],
-              tournament: widget.tournament,
+      TeamListStatus.success => _buildSuccess(state),
+    };
+  }
+
+  Widget _buildSuccess(TeamState state) {
+    final q = _searchQuery.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? state.teams
+        : state.teams
+            .where((t) => t.name.toLowerCase().contains(q))
+            .toList();
+    final hPad = PortalBreakpoints.horizontalPadding(context);
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(hPad, AppSpacing.md, hPad, AppSpacing.xs),
+          child: TextField(
+            controller: _searchCtrl,
+            onChanged: (v) => setState(() => _searchQuery = v),
+            style: AppTextStyles.bodySmall.copyWith(
+              color: AppColors.textPrimary,
+              fontSize: 13,
+            ),
+            decoration: InputDecoration(
+              hintText: 'Search ${state.teams.length} team(s)...',
+              isDense: true,
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 18,
+                color: AppColors.textSecondary,
+              ),
+              suffixIcon: _searchQuery.isNotEmpty
+                  ? IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() => _searchQuery = '');
+                      },
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                    )
+                  : null,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
             ),
           ),
         ),
-    };
+        Expanded(
+          child: filtered.isEmpty
+              ? PortalStateView(
+                  icon: Icons.search_off_rounded,
+                  title: 'No matching teams',
+                  message: 'Try clearing your search query.',
+                  actionLabel: 'Clear Search',
+                  onAction: () {
+                    _searchCtrl.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () => ref
+                      .read(teamControllerProvider(widget.tournament.id).notifier)
+                      .fetchTeams(),
+                  child: ListView.builder(
+                    padding: EdgeInsets.all(hPad),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, i) => _TeamCard(
+                      team: filtered[i],
+                      tournament: widget.tournament,
+                      isDeleting: _deletingTeamId == filtered[i].id,
+                      onDeletingChanged: (deleting) {
+                        if (mounted) {
+                          setState(() =>
+                              _deletingTeamId = deleting ? filtered[i].id : null);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
   }
 }
 
 class _TeamCard extends ConsumerWidget {
-  const _TeamCard({required this.team, required this.tournament});
+  const _TeamCard({
+    required this.team,
+    required this.tournament,
+    required this.isDeleting,
+    required this.onDeletingChanged,
+  });
 
   final TeamEntity team;
   final TournamentEntity tournament;
+  final bool isDeleting;
+  final ValueChanged<bool> onDeletingChanged;
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -151,37 +245,30 @@ class _TeamCard extends ConsumerWidget {
 
     if (confirmed != true || !context.mounted) return;
 
+    onDeletingChanged(true);
     final success = await ref
         .read(teamControllerProvider(tournament.id).notifier)
         .deleteTeam(team.id);
+    onDeletingChanged(false);
 
     if (!context.mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Team deleted successfully.'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showPortalSnackBar(context, 'Team deleted successfully.');
     } else {
       final msg = ref
           .read(teamControllerProvider(tournament.id))
           .errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg ?? 'Failed to delete team.'),
-          backgroundColor: AppColors.error,
-        ),
+      showPortalSnackBar(
+        context,
+        msg ?? 'Failed to delete team.',
+        isError: true,
       );
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDeleting = ref.watch(teamControllerProvider(tournament.id)
-            .select((s) => s.deleteTeamStatus)) ==
-        TeamActionStatus.loading;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -270,29 +357,13 @@ class _EmptyTeamsState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.groups_outlined,
-              size: 64, color: AppColors.textSecondary),
-          const SizedBox(height: AppSpacing.md),
-          const Text('No teams yet', style: AppTextStyles.headlineMedium),
-          const SizedBox(height: AppSpacing.sm),
-          const Text('Add the first team to get started.',
-              style: AppTextStyles.bodyMedium),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            onPressed: onAddTeam,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Add Team'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
+    return PortalStateView(
+      icon: Icons.groups_outlined,
+      title: 'No teams yet',
+      message: 'Add the first team to get started.',
+      actionLabel: 'Add Team',
+      actionIcon: Icons.add_rounded,
+      onAction: onAddTeam,
     );
   }
 }
@@ -305,30 +376,9 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded,
-                size: 48, color: AppColors.error),
-            const SizedBox(height: AppSpacing.md),
-            Text(message,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textPrimary,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
+    return PortalStateView.error(
+      message: message,
+      onRetry: onRetry,
     );
   }
 }

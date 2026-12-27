@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/team_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../../domain/entities/tournament_meta_entity.dart';
@@ -123,16 +124,24 @@ class _AddPlayerPageState extends ConsumerState<AddPlayerPage> {
           ],
         ),
       ),
-      body: metaLoading
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+      body: SafeArea(
+        top: false,
+        child: metaLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
+            : ResponsivePageBody(
+                maxWidth: 680,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(
+                    PortalBreakpoints.horizontalPadding(context),
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: PortalCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     _FieldLabel(label: 'Search Existing Player (optional)'),
                     const SizedBox(height: AppSpacing.xs),
                     PlayerSearchField(
@@ -227,8 +236,11 @@ class _AddPlayerPageState extends ConsumerState<AddPlayerPage> {
                     ),
                   ],
                 ),
+                    ),
               ),
             ),
+            ),
+      ),
     );
   }
 

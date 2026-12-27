@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/point_system_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../controller/point_system_controller.dart';
@@ -44,12 +45,23 @@ class _PointSystemPageState extends ConsumerState<PointSystemPage> {
     });
   }
 
+  void _disposeRuleControllers() {
+    for (final r in _rules) {
+      final ctrl = r['controller'];
+      if (ctrl is TextEditingController) {
+        ctrl.dispose();
+      }
+    }
+    _rules.clear();
+  }
+
   @override
   void dispose() {
     _nameCtrl.dispose();
     _codeCtrl.dispose();
     _killPointCtrl.dispose();
     _descCtrl.dispose();
+    _disposeRuleControllers();
     super.dispose();
   }
 
@@ -60,7 +72,7 @@ class _PointSystemPageState extends ConsumerState<PointSystemPage> {
       _codeCtrl.text = custom.code;
       _killPointCtrl.text = custom.killPoint.toString();
       _descCtrl.text = custom.description ?? '';
-      _rules.clear();
+      _disposeRuleControllers();
       for (final r in custom.rules) {
         _rules.add({
           'placement': r.placement,
@@ -84,7 +96,7 @@ class _PointSystemPageState extends ConsumerState<PointSystemPage> {
         _descCtrl.text = 'Standard BGMI 15-point placement rules';
         
         final bgmiPoints = [15.0, 12.0, 10.0, 8.0, 6.0, 4.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0];
-        _rules.clear();
+        _disposeRuleControllers();
         for (int i = 0; i < bgmiPoints.length; i++) {
           _rules.add({
             'placement': i + 1,
@@ -99,7 +111,7 @@ class _PointSystemPageState extends ConsumerState<PointSystemPage> {
         _descCtrl.text = 'Standard PMGC 10-point placement rules';
 
         final pmgcPoints = [10.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-        _rules.clear();
+        _disposeRuleControllers();
         for (int i = 0; i < pmgcPoints.length; i++) {
           _rules.add({
             'placement': i + 1,
@@ -281,11 +293,19 @@ class _PointSystemPageState extends ConsumerState<PointSystemPage> {
             ),
         ],
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Form(
+      body: SafeArea(
+        top: false,
+        child: isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
+            : ResponsivePageBody(
+                maxWidth: 760,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(
+                    PortalBreakpoints.horizontalPadding(context),
+                  ),
+                  child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -487,7 +507,9 @@ class _PointSystemPageState extends ConsumerState<PointSystemPage> {
                   ],
                 ),
               ),
-            ),
+                ),
+              ),
+      ),
     );
   }
 

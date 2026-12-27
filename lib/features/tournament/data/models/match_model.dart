@@ -80,6 +80,9 @@ class MatchModel {
     required this.matchNumber,
     this.name,
     this.map,
+    this.roomId,
+    this.roomPassword,
+    this.roomPublishedAt,
     this.scheduledAt,
     this.startedAt,
     this.endedAt,
@@ -92,6 +95,9 @@ class MatchModel {
   final int matchNumber;
   final String? name;
   final String? map;
+  final String? roomId;
+  final String? roomPassword;
+  final String? roomPublishedAt;
   final String? scheduledAt;
   final String? startedAt;
   final String? endedAt;
@@ -104,6 +110,9 @@ class MatchModel {
         matchNumber: _toInt(json['match_number']),
         name: json['name'] as String?,
         map: json['map'] as String?,
+        roomId: json['room_id']?.toString(),
+        roomPassword: json['room_password']?.toString(),
+        roomPublishedAt: json['room_published_at']?.toString(),
         scheduledAt: json['scheduled_at'] as String?,
         startedAt: json['started_at'] as String?,
         endedAt: json['ended_at'] as String?,
@@ -121,6 +130,9 @@ class MatchModel {
         'match_number': matchNumber,
         'name': name,
         'map': map,
+        'room_id': roomId,
+        'room_password': roomPassword,
+        'room_published_at': roomPublishedAt,
         'scheduled_at': scheduledAt,
         'started_at': startedAt,
         'ended_at': endedAt,
@@ -134,6 +146,9 @@ class MatchModel {
         matchNumber: matchNumber,
         name: name,
         map: map,
+        roomId: roomId,
+        roomPassword: roomPassword,
+        roomPublishedAt: roomPublishedAt,
         scheduledAt: scheduledAt,
         startedAt: startedAt,
         endedAt: endedAt,

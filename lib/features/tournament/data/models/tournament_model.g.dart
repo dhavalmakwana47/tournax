@@ -50,6 +50,9 @@ TournamentModel _$TournamentModelFromJson(Map<String, dynamic> json) {
     whatsappNumber: (json['whatsapp_number']?.toString().trim().isNotEmpty ?? false)
         ? json['whatsapp_number'].toString().trim()
         : null,
+    obsToken: (json['obs_token']?.toString().trim().isNotEmpty ?? false)
+        ? json['obs_token'].toString().trim()
+        : null,
   );
 }
 
@@ -76,6 +79,7 @@ Map<String, dynamic> _$TournamentModelToJson(TournamentModel instance) =>
       'created_at': instance.createdAt,
       'stages': instance.stages?.toJson(),
       'whatsapp_number': instance.whatsappNumber,
+      'obs_token': instance.obsToken,
     };
 
 Map<String, dynamic> _$TournamentStagesModelToJson(

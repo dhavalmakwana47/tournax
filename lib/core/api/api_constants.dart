@@ -40,6 +40,19 @@ abstract final class ApiConstants {
 
   // Organizer Endpoints
   static const String organizerDashboard = '/organizer/dashboard';
+  static const String organizerOrganization = '/organizer/organization';
+  static const String organizerOrganizationUpdate =
+      '/organizer/organization/update';
+  static const String organizerSubscriptionPlans =
+      '/organizer/subscription/plans';
+  static const String organizerSubscriptionCurrent =
+      '/organizer/subscription/current';
+  static const String organizerSubscriptionInitiate =
+      '/organizer/subscription/initiate';
+  static const String organizerSubscriptionVerify =
+      '/organizer/subscription/verify';
+  static const String organizerSubscriptionCancel =
+      '/organizer/subscription/cancel';
   static const String organizerParticipationRequests =
       '/organizer/participation-requests';
   static const String organizerParticipationRequestsApprove =
@@ -128,6 +141,18 @@ abstract final class ApiConstants {
   static const String tournamentsMeta = '/organizer/tournaments/meta';
   static const String tournamentsShow = '/organizer/tournaments/show';
   static const String tournamentsUpdate = '/organizer/tournaments/update';
+  static const String tournamentsStatus = '/organizer/tournaments/status';
+  static const String tournamentsRegistrationToggle =
+      '/organizer/tournaments/registration-toggle';
+  static const String tournamentsPolls = '/organizer/tournaments/polls';
+  static const String tournamentsPollsStore =
+      '/organizer/tournaments/polls/store';
+  static const String tournamentsPollsUpdate =
+      '/organizer/tournaments/polls/update';
+  static const String tournamentsPollsStatus =
+      '/organizer/tournaments/polls/status';
+  static const String tournamentsPollsDelete =
+      '/organizer/tournaments/polls/delete';
 
   static String tournamentTeams(int tournamentId) =>
       '/organizer/tournaments/$tournamentId/teams';
@@ -159,6 +184,10 @@ abstract final class ApiConstants {
   static const String roundsDelete = '/organizer/rounds/delete';
 
   static const String groups = '/organizer/groups';
+  static const String groupsGenerate = '/organizer/groups/generate';
+  static const String groupsAutoDistribute =
+      '/organizer/groups/auto-distribute';
+  static const String groupsResetSeeding = '/organizer/groups/reset-seeding';
   static const String groupsList = '/organizer/groups/list';
   static const String groupsShow = '/organizer/groups/show';
   static const String groupsUpdate = '/organizer/groups/update';
@@ -167,6 +196,11 @@ abstract final class ApiConstants {
   static const String groupsRemoveTeam = '/organizer/groups/remove-team';
 
   static const String matches = '/organizer/matches';
+  static const String matchesGenerate = '/organizer/matches/generate';
+  static const String matchesRoundRobin = '/organizer/matches/round-robin';
+  static const String matchesRoom = '/organizer/matches/room';
+  static const String matchesProofs = '/organizer/matches/proofs';
+  static const String matchesProofsReview = '/organizer/matches/proofs/review';
   static const String matchesList = '/organizer/matches/list';
   static const String matchesShow = '/organizer/matches/show';
   static const String matchesUpdate = '/organizer/matches/update';

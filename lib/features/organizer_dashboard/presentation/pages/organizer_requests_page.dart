@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/whatsapp_helper.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/organizer_dashboard_entity.dart';
 import '../controller/organizer_dashboard_controller.dart';
 
@@ -16,6 +18,9 @@ class OrganizerRequestsPage extends ConsumerStatefulWidget {
 }
 
 class _OrganizerRequestsPageState extends ConsumerState<OrganizerRequestsPage> {
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+
   @override
   void initState() {
     super.initState();
@@ -25,88 +30,156 @@ class _OrganizerRequestsPageState extends ConsumerState<OrganizerRequestsPage> {
   }
 
   @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  List<OrganizerParticipationRequestEntity> _filter(
+    List<OrganizerParticipationRequestEntity> items,
+  ) {
+    final q = _searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return items;
+    return items.where((r) {
+      return r.teamName.toLowerCase().contains(q) ||
+          (r.referenceCode ?? '').toLowerCase().contains(q) ||
+          (r.captainName ?? '').toLowerCase().contains(q) ||
+          (r.tournamentName ?? '').toLowerCase().contains(q) ||
+          r.players.any((p) =>
+              p.name.toLowerCase().contains(q) ||
+              (p.gameUid ?? '').contains(q));
+    }).toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = ref.watch(organizerRequestsControllerProvider);
     final notifier = ref.read(organizerRequestsControllerProvider.notifier);
     final c = state.counts;
+    final hPad = PortalBreakpoints.horizontalPadding(context);
+    final filtered = _filter(state.requests);
 
     return Column(
       children: [
         Container(
-          color: AppColors.surface,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _StatusChip(
-                      label: 'Pending (${c.pending})',
-                      selected: state.selectedStatus == 'pending',
-                      color: AppColors.warning,
-                      onTap: () => notifier.fetch(status: 'pending'),
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(
+              bottom: BorderSide(color: AppColors.divider, width: 1),
+            ),
+          ),
+          child: ResponsivePageBody(
+            maxWidth: 960,
+            child: Padding(
+              padding: EdgeInsets.all(hPad),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _StatusChip(
-                      label: 'Approved (${c.approved})',
-                      selected: state.selectedStatus == 'approved',
-                      color: AppColors.success,
-                      onTap: () => notifier.fetch(status: 'approved'),
+                    decoration: InputDecoration(
+                      hintText: 'Search team, code, captain, or UID...',
+                      isDense: true,
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        size: 18,
+                        color: AppColors.textSecondary,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                              icon: const Icon(Icons.close_rounded, size: 16),
+                            )
+                          : null,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _StatusChip(
-                      label: 'Rejected (${c.rejected})',
-                      selected: state.selectedStatus == 'rejected',
-                      color: AppColors.error,
-                      onTap: () => notifier.fetch(status: 'rejected'),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _StatusChip(
-                      label: 'All (${c.all})',
-                      selected: state.selectedStatus == 'all',
-                      color: AppColors.primary,
-                      onTap: () => notifier.fetch(status: 'all'),
-                    ),
-                  ],
-                ),
-              ),
-              if (state.tournaments.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.sm + 2),
-                DropdownButtonFormField<int?>(
-                  value: state.selectedTournamentId,
-                  dropdownColor: AppColors.cardBackground,
-                  decoration: const InputDecoration(
-                    labelText: 'Filter by Tournament',
-                    isDense: true,
                   ),
-                  items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text(
-                        'All Tournaments',
-                        style: AppTextStyles.bodyMedium,
-                      ),
-                    ),
-                    ...state.tournaments.map(
-                      (t) => DropdownMenuItem<int?>(
-                        value: t.id,
-                        child: Text(
-                          t.name,
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: AppSpacing.sm),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _StatusChip(
+                          label: 'Pending (${c.pending})',
+                          selected: state.selectedStatus == 'pending',
+                          color: AppColors.warning,
+                          onTap: () => notifier.fetch(status: 'pending'),
                         ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _StatusChip(
+                          label: 'Approved (${c.approved})',
+                          selected: state.selectedStatus == 'approved',
+                          color: AppColors.success,
+                          onTap: () => notifier.fetch(status: 'approved'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _StatusChip(
+                          label: 'Rejected (${c.rejected})',
+                          selected: state.selectedStatus == 'rejected',
+                          color: AppColors.error,
+                          onTap: () => notifier.fetch(status: 'rejected'),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        _StatusChip(
+                          label: 'All (${c.all})',
+                          selected: state.selectedStatus == 'all',
+                          color: AppColors.primary,
+                          onTap: () => notifier.fetch(status: 'all'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (state.tournaments.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm + 2),
+                    DropdownButtonFormField<int?>(
+                      key: ValueKey(state.selectedTournamentId),
+                      initialValue: state.selectedTournamentId,
+                      dropdownColor: AppColors.cardBackground,
+                      decoration: const InputDecoration(
+                        labelText: 'Filter by Tournament',
+                        isDense: true,
                       ),
+                      items: [
+                        const DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text(
+                            'All Tournaments',
+                            style: AppTextStyles.bodyMedium,
+                          ),
+                        ),
+                        ...state.tournaments.map(
+                          (t) => DropdownMenuItem<int?>(
+                            value: t.id,
+                            child: Text(
+                              t.name,
+                              style: AppTextStyles.bodyMedium.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (val) => val == null
+                          ? notifier.fetch(clearTournament: true)
+                          : notifier.fetch(tournamentId: val),
                     ),
                   ],
-                  onChanged: (val) => val == null
-                      ? notifier.fetch(clearTournament: true)
-                      : notifier.fetch(tournamentId: val),
-                ),
-              ],
-            ],
+                ],
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -114,7 +187,10 @@ class _OrganizerRequestsPageState extends ConsumerState<OrganizerRequestsPage> {
             onRefresh: () => notifier.fetch(refresh: true),
             color: AppColors.primary,
             backgroundColor: AppColors.cardBackground,
-            child: _buildBody(state, notifier),
+            child: ResponsivePageBody(
+              maxWidth: 960,
+              child: _buildBody(state, notifier, filtered),
+            ),
           ),
         ),
       ],
@@ -124,6 +200,7 @@ class _OrganizerRequestsPageState extends ConsumerState<OrganizerRequestsPage> {
   Widget _buildBody(
     OrganizerRequestsState state,
     OrganizerRequestsController notifier,
+    List<OrganizerParticipationRequestEntity> filtered,
   ) {
     if (state.isLoading && state.requests.isEmpty) {
       return const Center(
@@ -132,72 +209,35 @@ class _OrganizerRequestsPageState extends ConsumerState<OrganizerRequestsPage> {
     }
 
     if (state.errorMessage != null && state.requests.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                color: AppColors.error,
-                size: 48,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                state.errorMessage!,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ElevatedButton(
-                onPressed: () => notifier.fetch(refresh: true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                ),
-                child: const Text('Retry', style: AppTextStyles.labelLarge),
-              ),
-            ],
-          ),
-        ),
+      return PortalStateView.error(
+        message: state.errorMessage!,
+        onRetry: () => notifier.fetch(refresh: true),
       );
     }
 
-    if (state.requests.isEmpty) {
+    if (filtered.isEmpty) {
+      final searching = _searchQuery.trim().isNotEmpty;
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.xl),
         children: [
-          const SizedBox(height: AppSpacing.xxl),
-          Container(
-            padding: const EdgeInsets.all(AppSpacing.xl),
-            decoration: BoxDecoration(
-              color: AppColors.cardBackground,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: AppColors.cardBorder),
-            ),
-            child: Column(
-              children: [
-                const Icon(
-                  Icons.inbox_outlined,
-                  size: 48,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  state.selectedStatus == 'all'
-                      ? 'No applications yet'
-                      : 'No ${state.selectedStatus} applications',
-                  style: AppTextStyles.titleMedium,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                const Text(
-                  'Team registration requests from players will show up here for review.',
-                  style: AppTextStyles.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+          const SizedBox(height: 40),
+          PortalStateView(
+            icon: searching ? Icons.search_off_rounded : Icons.inbox_outlined,
+            title: searching
+                ? 'No matching applications'
+                : (state.selectedStatus == 'all'
+                    ? 'No applications yet'
+                    : 'No ${state.selectedStatus} applications'),
+            message: searching
+                ? 'Try clearing your search query.'
+                : 'Team registration requests from players will show up here for review.',
+            actionLabel: searching ? 'Clear Search' : null,
+            onAction: searching
+                ? () {
+                    _searchCtrl.clear();
+                    setState(() => _searchQuery = '');
+                  }
+                : null,
           ),
         ],
       );
@@ -205,10 +245,10 @@ class _OrganizerRequestsPageState extends ConsumerState<OrganizerRequestsPage> {
 
     return ListView.builder(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.md),
-      itemCount: state.requests.length,
+      padding: EdgeInsets.all(PortalBreakpoints.horizontalPadding(context)),
+      itemCount: filtered.length,
       itemBuilder: (_, i) => OrganizerRequestCard(
-        request: state.requests[i],
+        request: filtered[i],
         isMutating: state.isMutating,
       ),
     );
@@ -226,16 +266,7 @@ class OrganizerRequestCard extends ConsumerWidget {
   final bool isMutating;
 
   void _snack(BuildContext context, String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textPrimary),
-        ),
-        backgroundColor: isError ? AppColors.error : AppColors.success,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    showPortalSnackBar(context, msg, isError: isError);
   }
 
   Future<void> _confirmReject(BuildContext context, WidgetRef ref) async {
@@ -276,7 +307,7 @@ class OrganizerRequestCard extends ConsumerWidget {
         ],
       ),
     );
-    ctrl.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.dispose());
     if (reason == null || !context.mounted) return;
 
     final (ok, msg) = await ref
@@ -368,6 +399,69 @@ class OrganizerRequestCard extends ConsumerWidget {
                 Text(
                   '• Capt: ${request.captainName!}',
                   style: AppTextStyles.bodySmall,
+                ),
+              if (request.country != null)
+                Text(
+                  '• ${request.country!}',
+                  style: AppTextStyles.bodySmall,
+                ),
+              if (request.captainEmail != null)
+                GestureDetector(
+                  onTap: () {
+                    Clipboard.setData(
+                      ClipboardData(text: request.captainEmail!),
+                    );
+                    _snack(context, 'Captain email copied');
+                  },
+                  child: Text(
+                    '• ${request.captainEmail!}',
+                    style: AppTextStyles.bodySmall.copyWith(
+                      color: AppColors.textSecondary,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              if (request.reviewedByName != null && !isPending)
+                Text(
+                  '• By ${request.reviewedByName!}',
+                  style: AppTextStyles.bodySmall,
+                ),
+              if (request.captainPhone != null &&
+                  request.captainPhone!.isNotEmpty)
+                InkWell(
+                  onTap: () => WhatsAppHelper.openChat(
+                    context,
+                    whatsappDigits: request.captainPhone!,
+                    message:
+                        'Hi ${request.captainName ?? 'Captain'}, regarding your squad "${request.teamName}" (${request.referenceCode ?? ''}) for ${request.tournamentName ?? 'our tournament'} on TournaX:',
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.full),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16A34A).withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(AppRadius.full),
+                      border: Border.all(
+                        color: const Color(0xFF4ADE80).withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        WhatsAppIcon(size: 12, color: Color(0xFF4ADE80)),
+                        SizedBox(width: 4),
+                        Text(
+                          'WhatsApp',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF4ADE80),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
             ],
           ),

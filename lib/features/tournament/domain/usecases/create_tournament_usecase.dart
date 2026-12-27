@@ -7,6 +7,7 @@ class CreateTournamentUseCase {
   final TournamentRepository _repository;
 
   Future<TournamentEntity> call({
+    int? gameId,
     required String name,
     required String mode,
     required String tournamentType,
@@ -15,6 +16,7 @@ class CreateTournamentUseCase {
     required String startDate,
     required String endDate,
     String? description,
+    String? whatsappNumber,
     String? registrationStart,
     String? registrationEnd,
     bool checkInEnabled = false,
@@ -25,6 +27,7 @@ class CreateTournamentUseCase {
     String? status,
   }) =>
       _repository.createTournament(
+        gameId: gameId,
         name: name,
         mode: mode,
         tournamentType: tournamentType,
@@ -33,6 +36,7 @@ class CreateTournamentUseCase {
         startDate: startDate,
         endDate: endDate,
         description: description,
+        whatsappNumber: whatsappNumber,
         registrationStart: registrationStart,
         registrationEnd: registrationEnd,
         checkInEnabled: checkInEnabled,

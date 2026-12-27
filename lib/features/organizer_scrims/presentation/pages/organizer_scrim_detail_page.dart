@@ -9,6 +9,7 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../../template_renderer/data/saved_poster_store.dart';
 import '../../../tournament/domain/entities/tournament_entity.dart';
 import '../../domain/organizer_scrim_entity.dart';
@@ -377,47 +378,52 @@ class _OrganizerScrimDetailPageState
                         notifier.fetchSeriesDetail(widget.seriesId),
                     color: AppColors.primary,
                     backgroundColor: AppColors.cardBackground,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.md,
-                        AppSpacing.md,
-                        AppSpacing.xxl,
-                      ),
-                      children: [
-                        if (series != null) _buildHeroCard(series, state),
-                        const SizedBox(height: AppSpacing.md),
-                        _buildDateStrip(state, notifier),
-                        const SizedBox(height: AppSpacing.md),
-                        if (state.detailErrorMessage != null) ...[
-                          ScrimErrorBanner(message: state.detailErrorMessage!),
-                          const SizedBox(height: AppSpacing.sm),
-                        ],
-                        if (state.isDetailLoading)
-                          const Padding(
-                            padding: EdgeInsets.all(AppSpacing.xl),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: AppColors.primary,
+                    child: ResponsivePageBody(
+                      maxWidth: 1080,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          PortalBreakpoints.horizontalPadding(context),
+                          AppSpacing.md,
+                          PortalBreakpoints.horizontalPadding(context),
+                          AppSpacing.xxl,
+                        ),
+                        children: [
+                          if (series != null) _buildHeroCard(series, state),
+                          const SizedBox(height: AppSpacing.md),
+                          _buildDateStrip(state, notifier),
+                          const SizedBox(height: AppSpacing.md),
+                          if (state.detailErrorMessage != null) ...[
+                            ScrimErrorBanner(message: state.detailErrorMessage!),
+                            const SizedBox(height: AppSpacing.sm),
+                          ],
+                          if (state.isDetailLoading)
+                            const Padding(
+                              padding: EdgeInsets.all(AppSpacing.xl),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            )
+                          else if (state.sessions.isEmpty)
+                            _buildEmptySessions(series, state.isMutating)
+                          else
+                            ...state.sessions.map(
+                              (session) => _SlotSummaryCard(
+                                key: ValueKey(session.id),
+                                seriesId: widget.seriesId,
+                                series: series,
+                                session: session,
+                                isMutating: state.isMutating,
+                                onOpenTab: (tab) => _openSlotWorkspace(
+                                  session,
+                                  initialTab: tab,
+                                ),
                               ),
                             ),
-                          )
-                        else if (state.sessions.isEmpty)
-                          _buildEmptySessions(series, state.isMutating)
-                        else
-                          ...state.sessions.map(
-                            (session) => _SlotSummaryCard(
-                              key: ValueKey(session.id),
-                              seriesId: widget.seriesId,
-                              series: series,
-                              session: session,
-                              isMutating: state.isMutating,
-                              onOpenTab: (tab) =>
-                                  _openSlotWorkspace(session, initialTab: tab),
-                            ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
       ),
@@ -425,52 +431,9 @@ class _OrganizerScrimDetailPageState
   }
 
   Widget _buildFullError(String msg, OrganizerScrimController notifier) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          decoration: BoxDecoration(
-            color: AppColors.cardBackground,
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(color: AppColors.error.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.cloud_off_rounded,
-                color: AppColors.error,
-                size: 46,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Failed to load series',
-                style: AppTextStyles.titleMedium,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                msg,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              ElevatedButton.icon(
-                onPressed: () => notifier.fetchSeriesDetail(widget.seriesId),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: AppColors.textPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.full),
-                  ),
-                ),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('Retry', style: AppTextStyles.labelLarge),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return PortalStateView.error(
+      message: msg,
+      onRetry: () => notifier.fetchSeriesDetail(widget.seriesId),
     );
   }
 

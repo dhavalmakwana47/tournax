@@ -115,7 +115,10 @@ class _ProfileContent extends StatelessWidget {
               title: 'Settings & Support',
               icon: Icons.tune_rounded,
             ),
-            const _QuickLinksCard(),
+            _QuickLinksCard(
+              isOrganizer: profile.role.toLowerCase().contains('organizer') ||
+                  profile.role.toLowerCase().contains('organiser'),
+            ),
             const SizedBox(height: AppSpacing.lg),
             const _LogoutSection(),
             const SizedBox(height: AppSpacing.sm + 4),
@@ -128,7 +131,9 @@ class _ProfileContent extends StatelessWidget {
 }
 
 class _QuickLinksCard extends StatelessWidget {
-  const _QuickLinksCard();
+  const _QuickLinksCard({required this.isOrganizer});
+
+  final bool isOrganizer;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +145,24 @@ class _QuickLinksCard extends StatelessWidget {
       ),
       child: Column(
         children: [
+          if (isOrganizer) ...[
+            _QuickLinkTile(
+              icon: Icons.business_outlined,
+              color: AppColors.primary,
+              title: 'Organization Profile',
+              subtitle: 'Name, bio, logo & social links',
+              onTap: () => context.pushNamed(AppRoutes.organizerOrganization),
+            ),
+            const Divider(color: AppColors.divider, height: 1),
+            _QuickLinkTile(
+              icon: Icons.workspace_premium_outlined,
+              color: AppColors.warning,
+              title: 'My Plan & Billing',
+              subtitle: 'View current subscription & plans',
+              onTap: () => context.pushNamed(AppRoutes.organizerSubscription),
+            ),
+            const Divider(color: AppColors.divider, height: 1),
+          ],
           _QuickLinkTile(
             icon: Icons.settings_outlined,
             color: AppColors.primary,

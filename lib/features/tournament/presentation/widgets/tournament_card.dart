@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/api/api_constants.dart';
+import '../../../../core/api/api_exception.dart';
+import '../../../../core/di/providers.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/app_cached_network_image.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/tournament_entity.dart';
+import '../controller/tournament_controller.dart';
+import 'organizer_tournament_sheets.dart';
 import 'tournament_action_button.dart';
 import 'tournament_badge.dart';
 import 'tournament_popup_menu.dart';
 import 'tournament_progress_bar.dart';
 import 'tournament_stat_card.dart';
 
-import 'package:tournax/core/widgets/app_cached_network_image.dart';
-
-class TournamentCard extends StatelessWidget {
+class TournamentCard extends ConsumerWidget {
   const TournamentCard({
     super.key,
     required this.tournament,
@@ -220,7 +227,11 @@ class TournamentCard extends StatelessWidget {
     }
   }
 
-  void _onMenuAction(BuildContext context, TournamentAction action) {
+  Future<void> _onMenuAction(
+    BuildContext context,
+    WidgetRef ref,
+    TournamentAction action,
+  ) async {
     switch (action) {
       case TournamentAction.edit:
         context.pushNamed(
@@ -245,11 +256,156 @@ class TournamentCard extends StatelessWidget {
           ),
         );
         break;
+      case TournamentAction.polls:
+        await showTournamentPollsSheet(context, tournament: tournament);
+        break;
+      case TournamentAction.updateStatus:
+        await _promptUpdateStatus(context, ref);
+        break;
+      case TournamentAction.toggleRegistration:
+        await _toggleRegistration(context, ref);
+        break;
+      case TournamentAction.copyPublicLink:
+        await Clipboard.setData(
+          ClipboardData(
+            text: 'https://tournax.in/tournaments/${tournament.slug}',
+          ),
+        );
+        if (context.mounted) {
+          showPortalSnackBar(context, 'Public tournament link copied!');
+        }
+        break;
+      case TournamentAction.copyObsLink:
+        final token = tournament.obsToken?.trim() ?? '';
+        if (token.isEmpty) return;
+        await Clipboard.setData(
+          ClipboardData(text: 'https://tournax.in/obs/$token'),
+        );
+        if (context.mounted) {
+          showPortalSnackBar(context, 'OBS overlay link copied!');
+        }
+        break;
+    }
+  }
+
+  Future<void> _promptUpdateStatus(BuildContext context, WidgetRef ref) async {
+    const statuses = [
+      ('draft', 'Draft', 'Hidden while setting up'),
+      ('published', 'Published', 'Visible & open for prep'),
+      ('live', 'Live', 'Matches currently underway'),
+      ('completed', 'Completed', 'All rounds finished'),
+    ];
+    final current = tournament.status.toLowerCase();
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('Update Status • ${tournament.name}'),
+        children: statuses.map((s) {
+          final isSelected = current == s.$1;
+          return SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop(s.$1),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color:
+                      isSelected ? AppColors.primary : AppColors.textSecondary,
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.$2,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      Text(s.$3, style: AppTextStyles.bodySmall),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
+      ),
+    );
+    if (picked == null || picked == current || !context.mounted) return;
+    try {
+      final res = await ref.read(apiClientProvider).post(
+        ApiConstants.tournamentsStatus,
+        data: {'tournament_id': tournament.id, 'status': picked},
+      );
+      if (context.mounted) {
+        showPortalSnackBar(
+          context,
+          (res['message'] ?? 'Status updated.').toString(),
+        );
+      }
+      final activeStatus = ref.read(tournamentControllerProvider).activeStatus;
+      await ref
+          .read(tournamentControllerProvider.notifier)
+          .fetchTournaments(status: activeStatus);
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        showPortalSnackBar(context, e.message, isError: true);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showPortalSnackBar(
+          context,
+          'Could not update tournament status.',
+          isError: true,
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleRegistration(BuildContext context, WidgetRef ref) async {
+    final nextEnabled = !tournament.registrationIsOpen;
+    try {
+      final res = await ref.read(apiClientProvider).post(
+        ApiConstants.tournamentsRegistrationToggle,
+        data: {'tournament_id': tournament.id, 'enabled': nextEnabled},
+      );
+      if (context.mounted) {
+        showPortalSnackBar(
+          context,
+          (res['message'] ??
+                  (nextEnabled
+                      ? 'Registration opened.'
+                      : 'Registration closed.'))
+              .toString(),
+        );
+      }
+      final activeStatus = ref.read(tournamentControllerProvider).activeStatus;
+      await ref
+          .read(tournamentControllerProvider.notifier)
+          .fetchTournaments(status: activeStatus);
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        showPortalSnackBar(context, e.message, isError: true);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showPortalSnackBar(
+          context,
+          'Could not toggle registration.',
+          isError: true,
+        );
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final (stageText, progressPercent) = _stageProgress;
     final (statIcon, statVal, statLabel, statColor) = _fourthStat;
 
@@ -266,13 +422,6 @@ class TournamentCard extends StatelessWidget {
           color: AppColors.cardBackground,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: AppColors.cardBorder, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
         ),
         child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
@@ -327,7 +476,11 @@ class TournamentCard extends StatelessWidget {
                           TournamentBadge(status: tournament.status),
                           TournamentPopupMenu(
                             isOrganizer: isOrganizer,
-                            onSelected: (action) => _onMenuAction(context, action),
+                            hasObsToken:
+                                tournament.obsToken?.trim().isNotEmpty ?? false,
+                            registrationIsOpen: tournament.registrationIsOpen,
+                            onSelected: (action) =>
+                                _onMenuAction(context, ref, action),
                           ),
                         ],
                       ),

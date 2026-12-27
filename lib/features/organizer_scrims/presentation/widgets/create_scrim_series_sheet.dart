@@ -97,6 +97,7 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
 
   late final TextEditingController _nameCtrl;
   late final TextEditingController _descCtrl;
+  late final TextEditingController _whatsappCtrl;
   late final TextEditingController _matchesCtrl;
   late final TextEditingController _maxTeamsCtrl;
   late final TextEditingController _maxPlayersCtrl;
@@ -128,6 +129,8 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
     if (existing != null) {
       _nameCtrl = TextEditingController(text: existing.name);
       _descCtrl = TextEditingController(text: existing.description ?? '');
+      _whatsappCtrl =
+          TextEditingController(text: existing.whatsappNumber ?? '');
       _matchesCtrl =
           TextEditingController(text: existing.matchesPerSession.toString());
       _maxTeamsCtrl =
@@ -168,6 +171,7 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
     } else {
       _nameCtrl = TextEditingController();
       _descCtrl = TextEditingController();
+      _whatsappCtrl = TextEditingController();
       _matchesCtrl = TextEditingController(text: '3');
       _maxTeamsCtrl = TextEditingController(text: '20');
       _maxPlayersCtrl = TextEditingController(text: '4');
@@ -189,6 +193,7 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
     _scrollCtrl.dispose();
     _nameCtrl.dispose();
     _descCtrl.dispose();
+    _whatsappCtrl.dispose();
     _matchesCtrl.dispose();
     _maxTeamsCtrl.dispose();
     _maxPlayersCtrl.dispose();
@@ -377,6 +382,9 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
     final payload = <String, dynamic>{
       'name': _nameCtrl.text.trim(),
       'description': _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+      'whatsapp_number': _whatsappCtrl.text.trim().isEmpty
+          ? null
+          : _whatsappCtrl.text.trim(),
       'game_id': _gameId,
       'mode': _mode,
       'days_of_week': _days.toList(),
@@ -435,6 +443,7 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
     const known = {
       'name',
       'description',
+      'whatsapp_number',
       'game_id',
       'mode',
       'days_of_week',
@@ -683,6 +692,24 @@ class _ScrimSeriesFormBodyState extends ConsumerState<_ScrimSeriesFormBody> {
                                 .copyWith(color: AppColors.error),
                           ),
                         ],
+                        const SizedBox(height: AppSpacing.md),
+                        TextFormField(
+                          controller: _whatsappCtrl,
+                          keyboardType: TextInputType.phone,
+                          maxLength: 20,
+                          enabled: !_submitting,
+                          style: AppTextStyles.bodyMedium.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                          onChanged: (_) =>
+                              _clearServerError('whatsapp_number'),
+                          decoration: InputDecoration(
+                            labelText: 'WhatsApp Contact Number (optional)',
+                            hintText: 'e.g. +919876543210',
+                            counterText: '',
+                            errorText: _serverErrors['whatsapp_number'],
+                          ),
+                        ),
                         const SizedBox(height: AppSpacing.md),
                         TextFormField(
                           controller: _descCtrl,

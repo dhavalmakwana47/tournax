@@ -22,6 +22,7 @@ abstract interface class TournamentRepository {
     String? status,
   });
   Future<TournamentEntity> createTournament({
+    int? gameId,
     required String name,
     required String mode,
     required String tournamentType,
@@ -30,6 +31,7 @@ abstract interface class TournamentRepository {
     required String startDate,
     required String endDate,
     String? description,
+    String? whatsappNumber,
     String? registrationStart,
     String? registrationEnd,
     bool checkInEnabled,

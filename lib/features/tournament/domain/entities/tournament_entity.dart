@@ -31,6 +31,7 @@ class TournamentEntity extends Equatable {
     this.registrationLabel,
     this.organizationName,
     this.whatsappNumber,
+    this.obsToken,
   });
 
   final int id;
@@ -61,6 +62,7 @@ class TournamentEntity extends Equatable {
   final String? registrationLabel;
   final String? organizationName;
   final String? whatsappNumber;
+  final String? obsToken;
 
   @override
   List<Object?> get props => [
@@ -92,5 +94,6 @@ class TournamentEntity extends Equatable {
         registrationLabel,
         organizationName,
         whatsappNumber,
+        obsToken,
       ];
 }

@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/tournament_meta_entity.dart';
 import '../controller/tournament_controller.dart';
 
@@ -20,6 +21,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
+  final _whatsappCtrl = TextEditingController();
   final _maxTeamsCtrl = TextEditingController();
   final _maxPlayersCtrl = TextEditingController();
   final _startDateCtrl = TextEditingController();
@@ -28,6 +30,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
   final _regEndCtrl = TextEditingController();
   final _rulesCtrl = TextEditingController();
 
+  MetaOption? _game;
   MetaOption? _mode;
   MetaOption? _tournamentType;
   MetaOption? _leaderboardType;
@@ -58,6 +61,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
   void dispose() {
     _nameCtrl.dispose();
     _descCtrl.dispose();
+    _whatsappCtrl.dispose();
     _maxTeamsCtrl.dispose();
     _maxPlayersCtrl.dispose();
     _startDateCtrl.dispose();
@@ -120,6 +124,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
     final success = await ref
         .read(tournamentControllerProvider.notifier)
         .createTournament(
+          gameId: _game != null ? int.tryParse(_game!.value) : null,
           name: _nameCtrl.text.trim(),
           mode: _mode!.value,
           tournamentType: _tournamentType!.value,
@@ -129,6 +134,9 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
           endDate: _endDateCtrl.text.trim(),
           description:
               _descCtrl.text.trim().isEmpty ? null : _descCtrl.text.trim(),
+          whatsappNumber: _whatsappCtrl.text.trim().isEmpty
+              ? null
+              : _whatsappCtrl.text.trim(),
           registrationStart: _regStartCtrl.text.trim().isEmpty
               ? null
               : _regStartCtrl.text.trim(),
@@ -161,6 +169,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
     final metaError = state.metaStatus == TournamentMetaStatus.error;
 
     if (meta != null) {
+      _game ??= meta.games.isNotEmpty ? meta.games.first : null;
       _mode ??= meta.modes.isNotEmpty ? meta.modes.first : null;
       _tournamentType ??=
           meta.tournamentTypes.isNotEmpty ? meta.tournamentTypes.first : null;
@@ -172,28 +181,22 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
     ref.listen(tournamentControllerProvider, (_, next) {
       if (next.createStatus == TournamentCreateStatus.error &&
           next.errorMessage != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.errorMessage!),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        showPortalSnackBar(context, next.errorMessage!, isError: true);
       }
     });
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded,
-              color: AppColors.textPrimary),
+          icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: const Text('Create Tournament', style: AppTextStyles.titleMedium),
+        title: const Text('Create Tournament'),
       ),
-      body: metaLoading
+      body: SafeArea(
+        top: false,
+        child: metaLoading
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.primary))
           : metaError
@@ -202,13 +205,29 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
                       .read(tournamentControllerProvider.notifier)
                       .fetchTournamentMeta(),
                 )
-              : Form(
+              : ResponsivePageBody(
+                  maxWidth: 760,
+                  child: Form(
                   key: _formKey,
                   child: ListView(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    padding: EdgeInsets.all(
+                      PortalBreakpoints.horizontalPadding(context),
+                    ),
                     children: [
                       _SectionHeader(title: 'Basic Info'),
                       const SizedBox(height: AppSpacing.sm),
+                      if (meta != null && meta.games.isNotEmpty && _game != null) ...[
+                        _FormField(
+                          label: 'Game',
+                          child: _DropdownField<MetaOption>(
+                            value: _game!,
+                            items: meta.games,
+                            errorText: fieldErrors['game_id'],
+                            onChanged: (v) => setState(() => _game = v),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       _FormField(
                         label: 'Tournament Name',
                         child: TextFormField(
@@ -220,6 +239,21 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
                                   errorText: fieldErrors['name'],
                                   counterText: ''),
                           validator: Validators.tournamentName,
+                          textInputAction: TextInputAction.next,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _FormField(
+                        label: 'WhatsApp Contact Number (optional)',
+                        child: TextFormField(
+                          controller: _whatsappCtrl,
+                          keyboardType: TextInputType.phone,
+                          style: const TextStyle(color: AppColors.textPrimary),
+                          maxLength: 20,
+                          decoration: _inputDec('e.g. +919876543210').copyWith(
+                            errorText: fieldErrors['whatsapp_number'],
+                            counterText: '',
+                          ),
                           textInputAction: TextInputAction.next,
                         ),
                       ),
@@ -492,6 +526,8 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
                     ],
                   ),
                 ),
+                ),
+      ),
     );
   }
 

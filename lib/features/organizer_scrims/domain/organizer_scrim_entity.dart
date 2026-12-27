@@ -54,6 +54,7 @@ class OrgScrimSeriesEntity extends Equatable {
     required this.name,
     this.slug,
     this.description,
+    this.whatsappNumber,
     required this.mode,
     required this.status,
     this.startDate,
@@ -79,6 +80,7 @@ class OrgScrimSeriesEntity extends Equatable {
   final String name;
   final String? slug;
   final String? description;
+  final String? whatsappNumber;
   final String mode;
   final String status;
   final String? startDate;
@@ -112,6 +114,7 @@ class OrgScrimSeriesEntity extends Equatable {
         name,
         slug,
         description,
+        whatsappNumber,
         mode,
         status,
         startDate,
@@ -694,6 +697,7 @@ abstract final class OrganizerScrimParser {
       name: _str(s['name']) ?? 'Scrim Series',
       slug: _str(s['slug']),
       description: _str(s['description']),
+      whatsappNumber: _str(s['whatsapp_number']),
       mode: _str(s['mode']) ?? 'squad',
       status: _str(s['status']) ?? 'draft',
       startDate: _str(s['start_date']),

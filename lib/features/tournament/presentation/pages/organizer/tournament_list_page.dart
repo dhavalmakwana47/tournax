@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tournax/core/theme/app_colors.dart';
 import 'package:tournax/core/theme/app_spacing.dart';
 import 'package:tournax/core/theme/app_text_styles.dart';
+import 'package:tournax/core/widgets/portal_ui.dart';
 import 'package:tournax/features/tournament/domain/entities/tournament_entity.dart';
 import 'package:tournax/features/tournament/presentation/controller/tournament_controller.dart';
 import 'package:tournax/features/tournament/presentation/widgets/tournament_card.dart';
@@ -152,43 +153,44 @@ class _TournamentListPageState extends ConsumerState<TournamentListPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            // Fixed top controls: Search Bar & Status Chips
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.md,
-                AppSpacing.lg,
-                AppSpacing.sm,
+        top: false,
+        child: ResponsivePageBody(
+          maxWidth: 1080,
+          child: Column(
+            children: [
+              // Fixed top controls: Search Bar & Status Chips
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  PortalBreakpoints.horizontalPadding(context),
+                  AppSpacing.md,
+                  PortalBreakpoints.horizontalPadding(context),
+                  AppSpacing.sm,
+                ),
+                child: TournamentSearchBar(
+                  controller: _searchController,
+                  onSearch: _onSearchQueryChanged,
+                  onFilterTap: () => _showFilterBottomSheet(context),
+                ),
               ),
-              child: TournamentSearchBar(
-                controller: _searchController,
-                onSearch: (q) {
-                  setState(() => _searchQuery = q);
-                  _fetchTournamentsFromApi();
-                },
-                onFilterTap: () => _showFilterBottomSheet(context),
+              Padding(
+                padding: EdgeInsets.only(
+                  left: PortalBreakpoints.horizontalPadding(context),
+                  bottom: AppSpacing.md,
+                ),
+                child: TournamentStatusFilterRow(
+                  selectedStatus: _selectedStatus,
+                  statusOptions: state.meta?.statuses,
+                  onStatusSelected: _onStatusSelected,
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(
-                left: AppSpacing.lg,
-                bottom: AppSpacing.md,
-              ),
-              child: TournamentStatusFilterRow(
-                selectedStatus: _selectedStatus,
-                statusOptions: state.meta?.statuses,
-                onStatusSelected: _onStatusSelected,
-              ),
-            ),
-            const Divider(color: AppColors.divider, height: 1),
+              const Divider(color: AppColors.divider, height: 1),
 
-            // Content Body: List Header + Tournaments List
-            Expanded(
-              child: _buildBody(state),
-            ),
-          ],
+              // Content Body: List Header + Tournaments List
+              Expanded(
+                child: _buildBody(state),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -252,89 +254,76 @@ class _TournamentListPageState extends ConsumerState<TournamentListPage> {
             if (displayedTournaments.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpacing.md),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: AppColors.cardBorder.withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.search_off_rounded,
-                            size: 44,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
-                        Text(
-                          'No matching tournaments found',
-                          style: AppTextStyles.titleMedium.copyWith(
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Try clearing search or changing the status filter.',
-                          style: AppTextStyles.bodyMedium.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                              _selectedStatus = 'All';
-                            });
-                            _fetchTournamentsFromApi();
-                          },
-                          icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
-                          label: const Text(
-                            'Reset Filters',
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.lg,
-                              vertical: AppSpacing.md,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(AppRadius.md),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                child: PortalStateView(
+                  icon: Icons.search_off_rounded,
+                  title: 'No matching tournaments found',
+                  message:
+                      'Try clearing search or changing the status filter.',
+                  actionLabel: 'Reset Filters',
+                  actionIcon: Icons.refresh_rounded,
+                  onAction: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = '';
+                      _selectedStatus = 'All';
+                    });
+                    _fetchTournamentsFromApi();
+                  },
                 ),
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final tournament = displayedTournaments[index];
-                      return AnimatedOpacity(
-                        duration: Duration(milliseconds: 200 + (index * 50)),
-                        opacity: 1.0,
-                        child: TournamentCard(tournament: tournament, isOrganizer: true),
+                padding: EdgeInsets.symmetric(
+                  horizontal: PortalBreakpoints.horizontalPadding(context),
+                ),
+                sliver: SliverLayoutBuilder(
+                  builder: (context, constraints) {
+                    final useTwoCols = constraints.crossAxisExtent >= 740;
+                    if (!useTwoCols) {
+                      return SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) => TournamentCard(
+                            tournament: displayedTournaments[index],
+                            isOrganizer: true,
+                          ),
+                          childCount: displayedTournaments.length,
+                        ),
                       );
-                    },
-                    childCount: displayedTournaments.length,
-                  ),
+                    }
+                    final rowCount = (displayedTournaments.length / 2).ceil();
+                    return SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, rowIdx) {
+                          final first = displayedTournaments[rowIdx * 2];
+                          final secondIdx = rowIdx * 2 + 1;
+                          final second = secondIdx < displayedTournaments.length
+                              ? displayedTournaments[secondIdx]
+                              : null;
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: TournamentCard(
+                                  tournament: first,
+                                  isOrganizer: true,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: second != null
+                                    ? TournamentCard(
+                                        tournament: second,
+                                        isOrganizer: true,
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          );
+                        },
+                        childCount: rowCount,
+                      ),
+                    );
+                  },
                 ),
               ),
             if (state.isLoadingMore)
@@ -475,62 +464,14 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColors.cardBorder.withValues(alpha: 0.5),
-                ),
-              ),
-              child: const Icon(
-                Icons.emoji_events_outlined,
-                size: 56,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            const Text(
-              'No Tournaments Found',
-              style: AppTextStyles.headlineMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Create your first esports tournament using the + button or refresh to reload.',
-              style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
-              label: const Text(
-                'Refresh List',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.md,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return PortalStateView(
+      icon: Icons.emoji_events_outlined,
+      title: 'No Tournaments Found',
+      message:
+          'Create your first esports tournament using the + button or refresh to reload.',
+      actionLabel: 'Refresh List',
+      actionIcon: Icons.refresh_rounded,
+      onAction: onRetry,
     );
   }
 }
@@ -543,36 +484,9 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: AppColors.error,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              message,
-              style: AppTextStyles.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textPrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return PortalStateView.error(
+      message: message,
+      onRetry: onRetry,
     );
   }
 }

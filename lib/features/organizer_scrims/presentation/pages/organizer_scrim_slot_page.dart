@@ -8,6 +8,7 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../../tournament/domain/entities/group_entity.dart';
 import '../../../tournament/domain/entities/leaderboard_item_entity.dart';
 import '../../../tournament/domain/entities/match_entity.dart';
@@ -736,8 +737,12 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
           ),
         ],
       ),
-      body: Column(
-        children: [
+      body: SafeArea(
+        top: false,
+        child: ResponsivePageBody(
+          maxWidth: 1080,
+          child: Column(
+            children: [
           // ── Compact Pinned Slot Summary & Quick Actions ──
           Container(
             color: AppColors.surface,
@@ -879,6 +884,8 @@ class _OrganizerScrimSlotPageState extends ConsumerState<OrganizerScrimSlotPage>
             ),
           ),
         ],
+      ),
+      ),
       ),
     );
   }

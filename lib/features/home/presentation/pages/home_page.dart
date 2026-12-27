@@ -13,6 +13,7 @@ import '../../../../core/widgets/portal_ui.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
 import '../../../organizer_dashboard/presentation/pages/organizer_dashboard_page.dart';
 import '../../../organizer_dashboard/presentation/pages/organizer_requests_page.dart';
+import '../../../organizer_scrims/presentation/pages/organizer_scrims_page.dart';
 import '../../../player_dashboard/presentation/pages/player_dashboard_page.dart';
 import '../../../player_requests/presentation/pages/player_requests_page.dart';
 import '../../../player_squads/presentation/pages/player_squads_page.dart';
@@ -79,9 +80,11 @@ class _HomePageState extends ConsumerState<HomePage> {
         ? [
             OrganizerDashboardPage(
               onViewTournaments: () => setState(() => _currentIndex = 1),
-              onViewRequests: () => setState(() => _currentIndex = 2),
+              onViewScrims: () => setState(() => _currentIndex = 2),
+              onViewRequests: () => setState(() => _currentIndex = 3),
             ),
             const TournamentListPage(),
+            const OrganizerScrimsPage(embedded: true),
             const OrganizerRequestsPage(),
             const ProfilePage(),
           ]
@@ -298,6 +301,11 @@ class _HomePageState extends ConsumerState<HomePage> {
               label: Text('Events'),
             ),
             NavigationRailDestination(
+              icon: Icon(Icons.bolt_outlined),
+              selectedIcon: Icon(Icons.bolt_rounded),
+              label: Text('Scrims'),
+            ),
+            NavigationRailDestination(
               icon: Icon(Icons.assignment_outlined),
               selectedIcon: Icon(Icons.assignment_rounded),
               label: Text('Requests'),
@@ -375,7 +383,15 @@ class _HomePageState extends ConsumerState<HomePage> {
                 Icons.emoji_events_rounded,
                 color: AppColors.primary,
               ),
-              label: 'Tournaments',
+              label: 'Events',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bolt_outlined),
+              activeIcon: Icon(
+                Icons.bolt_rounded,
+                color: AppColors.primary,
+              ),
+              label: 'Scrims',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.assignment_outlined),

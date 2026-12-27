@@ -33,6 +33,7 @@ class TournamentModel {
     this.registrationLabel,
     this.organizationName,
     this.whatsappNumber,
+    this.obsToken,
   });
 
   final int id;
@@ -93,6 +94,9 @@ class TournamentModel {
 
   @JsonKey(name: 'whatsapp_number')
   final String? whatsappNumber;
+
+  @JsonKey(name: 'obs_token')
+  final String? obsToken;
 
   factory TournamentModel.fromJson(Map<String, dynamic> json) =>
       _$TournamentModelFromJson(json);

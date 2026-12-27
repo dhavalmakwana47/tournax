@@ -6,6 +6,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../../domain/entities/tournament_meta_entity.dart';
 import '../controller/tournament_controller.dart';
@@ -23,6 +24,7 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
+  final _whatsappCtrl = TextEditingController();
   final _maxTeamsCtrl = TextEditingController();
   final _maxPlayersCtrl = TextEditingController();
   final _startDateCtrl = TextEditingController();
@@ -31,6 +33,7 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
   final _regEndCtrl = TextEditingController();
   final _rulesCtrl = TextEditingController();
 
+  MetaOption? _game;
   MetaOption? _mode;
   MetaOption? _tournamentType;
   MetaOption? _leaderboardType;
@@ -93,6 +96,7 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
 
     _nameCtrl.text = tournament.name;
     _descCtrl.text = tournament.description ?? '';
+    _whatsappCtrl.text = tournament.whatsappNumber ?? '';
     _maxTeamsCtrl.text = tournament.maxTeams.toString();
     _maxPlayersCtrl.text = tournament.maxPlayersPerTeam.toString();
     _startDateCtrl.text = _normalizeDateTime(tournament.startDate) ?? '';
@@ -105,6 +109,12 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
     _autoQualify = tournament.autoQualify;
 
     if (meta != null) {
+      if (meta.games.isNotEmpty) {
+        _game = (tournament.gameId != null
+                ? _findOption(meta.games, tournament.gameId!.toString())
+                : null) ??
+            meta.games.first;
+      }
       _mode = _findOption(meta.modes, tournament.mode) ??
           (meta.modes.isNotEmpty ? meta.modes.first : null);
       _tournamentType =
@@ -138,6 +148,7 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
   void dispose() {
     _nameCtrl.dispose();
     _descCtrl.dispose();
+    _whatsappCtrl.dispose();
     _maxTeamsCtrl.dispose();
     _maxPlayersCtrl.dispose();
     _startDateCtrl.dispose();
@@ -201,9 +212,16 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
     final name = _nameCtrl.text.trim();
     if (name != o.name) payload['name'] = name;
 
+    final gameId = _game != null ? int.tryParse(_game!.value) : null;
+    if (gameId != null && gameId != o.gameId) payload['game_id'] = gameId;
+
     final desc = _descCtrl.text.trim();
     final origDesc = o.description ?? '';
     if (desc != origDesc) payload['description'] = desc.isEmpty ? null : desc;
+
+    final wa = _whatsappCtrl.text.trim();
+    final origWa = o.whatsappNumber ?? '';
+    if (wa != origWa) payload['whatsapp_number'] = wa.isEmpty ? null : wa;
 
     if (_mode != null && _mode!.value != o.mode) payload['mode'] = _mode!.value;
 
@@ -222,22 +240,24 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
     }
 
     final startDate = _startDateCtrl.text.trim();
-    if (startDate.isNotEmpty && startDate != (o.startDate ?? '')) {
+    if (startDate.isNotEmpty &&
+        startDate != (_normalizeDateTime(o.startDate) ?? '')) {
       payload['start_date'] = startDate;
     }
 
     final endDate = _endDateCtrl.text.trim();
-    if (endDate.isNotEmpty && endDate != (o.endDate ?? '')) {
+    if (endDate.isNotEmpty &&
+        endDate != (_normalizeDateTime(o.endDate) ?? '')) {
       payload['end_date'] = endDate;
     }
 
     final regStart = _regStartCtrl.text.trim();
-    if (regStart != (o.registrationStart ?? '')) {
+    if (regStart != (_normalizeDateTime(o.registrationStart) ?? '')) {
       payload['registration_start'] = regStart.isEmpty ? null : regStart;
     }
 
     final regEnd = _regEndCtrl.text.trim();
-    if (regEnd != (o.registrationEnd ?? '')) {
+    if (regEnd != (_normalizeDateTime(o.registrationEnd) ?? '')) {
       payload['registration_end'] = regEnd.isEmpty ? null : regEnd;
     }
 
@@ -280,12 +300,7 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tournament updated successfully.'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showPortalSnackBar(context, 'Tournament updated successfully.');
       context.pop();
     } else {
       _formKey.currentState!.validate();
@@ -302,37 +317,50 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
     ref.listen(tournamentControllerProvider, (_, next) {
       if (next.updateStatus == TournamentUpdateStatus.error &&
           next.errorMessage != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.errorMessage!),
-            backgroundColor: AppColors.error,
-          ),
-        );
+        showPortalSnackBar(context, next.errorMessage!, isError: true);
       }
     });
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded,
-              color: AppColors.textPrimary),
+          icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.pop(),
         ),
-        title: const Text('Edit Tournament', style: AppTextStyles.titleMedium),
+        title: const Text('Edit Tournament'),
       ),
-      body: !_prefilled
+      body: SafeArea(
+        top: false,
+        child: !_prefilled
           ? const Center(
               child: CircularProgressIndicator(color: AppColors.primary))
-          : Form(
+          : ResponsivePageBody(
+              maxWidth: 760,
+              child: Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: EdgeInsets.all(
+                  PortalBreakpoints.horizontalPadding(context),
+                ),
                 children: [
                   _SectionHeader(title: 'Basic Info'),
                   const SizedBox(height: AppSpacing.sm),
+                  if (meta != null && meta.games.isNotEmpty && _game != null) ...[
+                    _FormField(
+                      label: 'Game',
+                      child: _DropdownField<MetaOption>(
+                        value: _game!,
+                        items: meta.games,
+                        errorText: fieldErrors['game_id'],
+                        onChanged: (v) {
+                          setState(() => _game = v);
+                          _clearFieldError('game_id');
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
                   _FormField(
                     label: 'Tournament Name',
                     child: TextFormField(
@@ -345,6 +373,22 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
                               counterText: ''),
                       validator: Validators.tournamentName,
                       onChanged: (_) => _clearFieldError('name'),
+                      textInputAction: TextInputAction.next,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _FormField(
+                    label: 'WhatsApp Contact Number (optional)',
+                    child: TextFormField(
+                      controller: _whatsappCtrl,
+                      keyboardType: TextInputType.phone,
+                      style: const TextStyle(color: AppColors.textPrimary),
+                      maxLength: 20,
+                      decoration: _inputDec('e.g. +919876543210').copyWith(
+                        errorText: fieldErrors['whatsapp_number'],
+                        counterText: '',
+                      ),
+                      onChanged: (_) => _clearFieldError('whatsapp_number'),
                       textInputAction: TextInputAction.next,
                     ),
                   ),
@@ -631,15 +675,13 @@ class _EditTournamentPageState extends ConsumerState<EditTournamentPage> {
                 ],
               ),
             ),
+            ),
+      ),
     );
   }
 
   void _clearFieldError(String key) {
-    final errors = ref.read(tournamentControllerProvider).fieldErrors;
-    if (errors.containsKey(key)) {
-      // Trigger re-validate to clear the inline error on next build.
-      setState(() {});
-    }
+    ref.read(tournamentControllerProvider.notifier).clearFieldError(key);
   }
 
   InputDecoration _inputDec(String hint) => InputDecoration(

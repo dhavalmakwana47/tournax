@@ -32,6 +32,9 @@ class MatchEntity extends Equatable {
     required this.matchNumber,
     this.name,
     this.map,
+    this.roomId,
+    this.roomPassword,
+    this.roomPublishedAt,
     this.scheduledAt,
     this.startedAt,
     this.endedAt,
@@ -44,11 +47,17 @@ class MatchEntity extends Equatable {
   final int matchNumber;
   final String? name;
   final String? map;
+  final String? roomId;
+  final String? roomPassword;
+  final String? roomPublishedAt;
   final String? scheduledAt;
   final String? startedAt;
   final String? endedAt;
   final String status;
   final List<MatchTeamMemberEntity> teams;
+
+  bool get isRoomPublished =>
+      roomPublishedAt != null && roomPublishedAt!.trim().isNotEmpty;
 
   @override
   List<Object?> get props => [
@@ -57,6 +66,9 @@ class MatchEntity extends Equatable {
         matchNumber,
         name,
         map,
+        roomId,
+        roomPassword,
+        roomPublishedAt,
         scheduledAt,
         startedAt,
         endedAt,

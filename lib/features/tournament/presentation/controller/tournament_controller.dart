@@ -223,6 +223,7 @@ class TournamentController extends Notifier<TournamentState> {
   }
 
   Future<bool> createTournament({
+    int? gameId,
     required String name,
     required String mode,
     required String tournamentType,
@@ -231,6 +232,7 @@ class TournamentController extends Notifier<TournamentState> {
     required String startDate,
     required String endDate,
     String? description,
+    String? whatsappNumber,
     String? registrationStart,
     String? registrationEnd,
     bool checkInEnabled = false,
@@ -244,6 +246,7 @@ class TournamentController extends Notifier<TournamentState> {
         createStatus: TournamentCreateStatus.loading, clearError: true);
     try {
       final created = await _createUseCase(
+        gameId: gameId,
         name: name,
         mode: mode,
         tournamentType: tournamentType,
@@ -252,6 +255,7 @@ class TournamentController extends Notifier<TournamentState> {
         startDate: startDate,
         endDate: endDate,
         description: description,
+        whatsappNumber: whatsappNumber,
         registrationStart: registrationStart,
         registrationEnd: registrationEnd,
         checkInEnabled: checkInEnabled,
@@ -314,17 +318,21 @@ class TournamentController extends Notifier<TournamentState> {
             mode: data['mode'] as String? ?? t.mode,
             tournamentType:
                 data['tournament_type'] as String? ?? t.tournamentType,
-            status: t.status,
+            status: data['status'] as String? ?? t.status,
             maxTeams: data['max_teams'] as int? ?? t.maxTeams,
             maxPlayersPerTeam:
                 data['max_players_per_team'] as int? ?? t.maxPlayersPerTeam,
-            description: data['description'] as String? ?? t.description,
+            description: data.containsKey('description')
+                ? data['description'] as String?
+                : t.description,
             startDate: data['start_date'] as String? ?? t.startDate,
             endDate: data['end_date'] as String? ?? t.endDate,
-            registrationStart:
-                data['registration_start'] as String? ?? t.registrationStart,
-            registrationEnd:
-                data['registration_end'] as String? ?? t.registrationEnd,
+            registrationStart: data.containsKey('registration_start')
+                ? data['registration_start'] as String?
+                : t.registrationStart,
+            registrationEnd: data.containsKey('registration_end')
+                ? data['registration_end'] as String?
+                : t.registrationEnd,
             checkInEnabled:
                 data['check_in_enabled'] as bool? ?? t.checkInEnabled,
             allowSubstitute:
@@ -332,8 +340,22 @@ class TournamentController extends Notifier<TournamentState> {
             autoQualify: data['auto_qualify'] as bool? ?? t.autoQualify,
             leaderboardType:
                 data['leaderboard_type'] as String? ?? t.leaderboardType,
-            rules: data['rules'] as String? ?? t.rules,
+            rules: data.containsKey('rules')
+                ? data['rules'] as String?
+                : t.rules,
             createdAt: t.createdAt,
+            stages: t.stages,
+            gameId: data['game_id'] as int? ?? t.gameId,
+            gameName: t.gameName,
+            registeredTeamsCount: t.registeredTeamsCount,
+            stagesCount: t.stagesCount,
+            registrationIsOpen: t.registrationIsOpen,
+            registrationLabel: t.registrationLabel,
+            organizationName: t.organizationName,
+            whatsappNumber: data.containsKey('whatsapp_number')
+                ? data['whatsapp_number'] as String?
+                : t.whatsappNumber,
+            obsToken: t.obsToken,
           );
         }).toList();
         state = state.copyWith(
@@ -361,6 +383,12 @@ class TournamentController extends Notifier<TournamentState> {
       );
       return false;
     }
+  }
+
+  void clearFieldError(String key) {
+    if (!state.fieldErrors.containsKey(key)) return;
+    final next = Map<String, String>.from(state.fieldErrors)..remove(key);
+    state = state.copyWith(fieldErrors: next);
   }
 
   void resetCreateStatus() => state =

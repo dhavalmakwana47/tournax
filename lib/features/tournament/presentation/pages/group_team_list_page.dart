@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/api/api_constants.dart';
+import '../../../../core/api/api_exception.dart';
+import '../../../../core/di/providers.dart';
 import '../../../../core/routes/app_router.dart';
 import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/group_entity.dart';
 import '../../domain/entities/team_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
@@ -83,7 +87,7 @@ class _GroupTeamListPageState extends ConsumerState<GroupTeamListPage> {
               const Text('Select Team', style: AppTextStyles.bodyMedium),
               const SizedBox(height: 6),
               DropdownButtonFormField<int>(
-                value: selectedTeamId,
+                initialValue: selectedTeamId,
                 dropdownColor: AppColors.surface,
                 style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 decoration: _dialogInputDecoration(),
@@ -129,6 +133,9 @@ class _GroupTeamListPageState extends ConsumerState<GroupTeamListPage> {
           ],
         ),
       ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => seedController.dispose(),
     );
 
     if (result == null || !mounted) return;
@@ -217,6 +224,50 @@ class _GroupTeamListPageState extends ConsumerState<GroupTeamListPage> {
     }
   }
 
+  Future<void> _resetSeeding() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Reset Group Seeding?', style: AppTextStyles.titleMedium),
+        content: Text(
+          'This will clear seed numbers for all teams in "${widget.group.name}".',
+          style: AppTextStyles.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.warning),
+            child: const Text('Reset Seeds'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      final res = await ref.read(apiClientProvider).post(
+        ApiConstants.groupsResetSeeding,
+        data: {'group_id': widget.group.id},
+      );
+      if (!mounted) return;
+      showPortalSnackBar(
+        context,
+        (res['message'] ?? 'Group seeding reset.').toString(),
+      );
+      ref.read(groupControllerProvider(widget.roundId).notifier).fetchGroups();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      showPortalSnackBar(context, e.message, isError: true);
+    } catch (_) {
+      if (!mounted) return;
+      showPortalSnackBar(context, 'Failed to reset seeding.', isError: true);
+    }
+  }
+
   InputDecoration _dialogInputDecoration({String? hint}) => InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: AppColors.textSecondary.withValues(alpha: 0.6), fontSize: 13),
@@ -277,6 +328,17 @@ class _GroupTeamListPageState extends ConsumerState<GroupTeamListPage> {
             ),
           ],
         ),
+        actions: [
+          if (teams.isNotEmpty)
+            IconButton(
+              icon: const Icon(
+                Icons.restart_alt_rounded,
+                color: AppColors.warning,
+              ),
+              tooltip: 'Reset Group Seeding',
+              onPressed: _resetSeeding,
+            ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showAddTeamDialog,
@@ -291,175 +353,100 @@ class _GroupTeamListPageState extends ConsumerState<GroupTeamListPage> {
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Top Overview Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.cardBackground,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.cardBorder, width: 1),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
+      body: SafeArea(
+        top: false,
+        child: ResponsivePageBody(
+          maxWidth: 960,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(
+              PortalBreakpoints.horizontalPadding(context),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Overview Card
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBackground,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.cardBorder, width: 1),
                   ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        currentGroup.name,
-                        style: const TextStyle(
-                          color: AppColors.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              currentGroup.name,
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Total Teams Assigned: ${teams.length}',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Total Teams Assigned: ${teams.length}',
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      PortalStatusBadge(
+                        label: '${teams.length} TEAMS',
+                        color: AppColors.primary,
                       ),
                     ],
                   ),
-                  InkWell(
-                    onTap: _showAddTeamDialog,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primary, Color(0xFFFF8C00)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.primary.withValues(alpha: 0.3),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.add_rounded, color: Colors.white, size: 16),
-                          SizedBox(width: 4),
-                          Text(
-                            'Add Team',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // Section Header
+                const Text(
+                  'Group Teams List',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.lg),
-
-            // Section Header
-            const Text(
-              'Group Teams List',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-
-            if (teams.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(32),
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.cardBackground,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.cardBorder),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.groups_outlined,
-                      size: 48,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'No Teams Assigned',
-                      style: TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Click "+ Add Team" to assign registered tournament teams to this group.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: _showAddTeamDialog,
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add First Team'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: teams.length,
-                separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
-                itemBuilder: (context, index) {
-                  final team = teams[index];
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.cardBackground,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.cardBorder, width: 1),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.2),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
+                const SizedBox(height: AppSpacing.md),
+
+                if (teams.isEmpty)
+                  PortalStateView(
+                    icon: Icons.groups_outlined,
+                    title: 'No teams assigned',
+                    message:
+                        'Add registered tournament teams to this group to start scheduling matches.',
+                    actionLabel: 'Add First Team',
+                    actionIcon: Icons.add_rounded,
+                    onAction: _showAddTeamDialog,
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: teams.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.md),
+                    itemBuilder: (context, index) {
+                      final team = teams[index];
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.cardBackground,
+                          borderRadius: BorderRadius.circular(14),
+                          border:
+                              Border.all(color: AppColors.cardBorder, width: 1),
                         ),
-                      ],
-                    ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(14),
                       child: Stack(
@@ -530,6 +517,8 @@ class _GroupTeamListPageState extends ConsumerState<GroupTeamListPage> {
                 },
               ),
           ],
+        ),
+        ),
         ),
       ),
     );

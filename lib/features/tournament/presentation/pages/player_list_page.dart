@@ -6,6 +6,7 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/player_entity.dart';
 import '../../domain/entities/team_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
@@ -26,6 +27,8 @@ class PlayerListPage extends ConsumerStatefulWidget {
 }
 
 class _PlayerListPageState extends ConsumerState<PlayerListPage> {
+  int? _deletingPlayerId;
+
   @override
   void initState() {
     super.initState();
@@ -83,7 +86,13 @@ class _PlayerListPageState extends ConsumerState<PlayerListPage> {
           ),
         ],
       ),
-      body: _buildBody(state),
+      body: SafeArea(
+        top: false,
+        child: ResponsivePageBody(
+          maxWidth: 960,
+          child: _buildBody(state),
+        ),
+      ),
     );
   }
 
@@ -115,12 +124,21 @@ class _PlayerListPageState extends ConsumerState<PlayerListPage> {
               .read(teamControllerProvider(widget.tournament.id).notifier)
               .fetchPlayers(widget.team.id),
           child: ListView.builder(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: EdgeInsets.all(
+              PortalBreakpoints.horizontalPadding(context),
+            ),
             itemCount: state.players.length,
             itemBuilder: (_, i) => _PlayerCard(
               player: state.players[i],
               tournament: widget.tournament,
               team: widget.team,
+              isDeleting: _deletingPlayerId == state.players[i].id,
+              onDeletingChanged: (deleting) {
+                if (mounted) {
+                  setState(() =>
+                      _deletingPlayerId = deleting ? state.players[i].id : null);
+                }
+              },
             ),
           ),
         ),
@@ -129,14 +147,19 @@ class _PlayerListPageState extends ConsumerState<PlayerListPage> {
 }
 
 class _PlayerCard extends ConsumerWidget {
-  const _PlayerCard(
-      {required this.player,
-      required this.tournament,
-      required this.team});
+  const _PlayerCard({
+    required this.player,
+    required this.tournament,
+    required this.team,
+    required this.isDeleting,
+    required this.onDeletingChanged,
+  });
 
   final PlayerEntity player;
   final TournamentEntity tournament;
   final TeamEntity team;
+  final bool isDeleting;
+  final ValueChanged<bool> onDeletingChanged;
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -165,37 +188,30 @@ class _PlayerCard extends ConsumerWidget {
 
     if (confirmed != true || !context.mounted) return;
 
+    onDeletingChanged(true);
     final success = await ref
         .read(teamControllerProvider(tournament.id).notifier)
         .deletePlayer(teamId: team.id, playerId: player.id);
+    onDeletingChanged(false);
 
     if (!context.mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Player deleted successfully.'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showPortalSnackBar(context, 'Player deleted successfully.');
     } else {
       final msg = ref
           .read(teamControllerProvider(tournament.id))
           .errorMessage;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(msg ?? 'Failed to delete player.'),
-          backgroundColor: AppColors.error,
-        ),
+      showPortalSnackBar(
+        context,
+        msg ?? 'Failed to delete player.',
+        isError: true,
       );
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDeleting = ref.watch(teamControllerProvider(tournament.id)
-            .select((s) => s.deletePlayerStatus)) ==
-        TeamActionStatus.loading;
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -298,29 +314,13 @@ class _EmptyPlayersState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.people_outline_rounded,
-              size: 64, color: AppColors.textSecondary),
-          const SizedBox(height: AppSpacing.md),
-          const Text('No players yet', style: AppTextStyles.headlineMedium),
-          const SizedBox(height: AppSpacing.sm),
-          const Text('Add the first player to this team.',
-              style: AppTextStyles.bodyMedium),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            onPressed: onAddPlayer,
-            icon: const Icon(Icons.person_add_rounded),
-            label: const Text('Add Player'),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
+    return PortalStateView(
+      icon: Icons.people_outline_rounded,
+      title: 'No players yet',
+      message: 'Add the first player to this team.',
+      actionLabel: 'Add Player',
+      actionIcon: Icons.person_add_rounded,
+      onAction: onAddPlayer,
     );
   }
 }
@@ -333,30 +333,9 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded,
-                size: 48, color: AppColors.error),
-            const SizedBox(height: AppSpacing.md),
-            Text(message,
-                style: AppTextStyles.bodyMedium,
-                textAlign: TextAlign.center),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: AppColors.textPrimary,
-              ),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      ),
+    return PortalStateView.error(
+      message: message,
+      onRetry: onRetry,
     );
   }
 }

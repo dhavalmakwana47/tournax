@@ -11,12 +11,14 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/app_toast.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/di/providers.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../../authentication/presentation/controller/login_controller.dart';
 import '../../../profile/presentation/controller/profile_controller.dart';
 import '../../domain/entities/group_entity.dart';
 import '../../domain/entities/match_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../controller/match_controller.dart';
+import '../widgets/organizer_tournament_sheets.dart';
 import 'match_results_dialog.dart';
 
 class MatchListPage extends ConsumerStatefulWidget {
@@ -116,6 +118,33 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
     );
   }
 
+  Future<void> _openRoomSheet(MatchEntity match) async {
+    final changed = await showTournamentMatchRoomSheet(
+      context,
+      ref: ref,
+      match: match,
+      tournamentName: widget.tournament.name,
+    );
+    if (changed == true && mounted) {
+      ref
+          .read(matchControllerProvider(widget.group.id).notifier)
+          .loadMatches(status: _selectedStatusFilter);
+    }
+  }
+
+  Future<void> _openBulkGenerateMatches() async {
+    final changed = await showGenerateMatchesDialog(
+      context,
+      ref: ref,
+      groupId: widget.group.id,
+    );
+    if (changed == true && mounted) {
+      ref
+          .read(matchControllerProvider(widget.group.id).notifier)
+          .loadMatches(status: _selectedStatusFilter);
+    }
+  }
+
   void _onStatusFilterSelected(String filter) {
     setState(() => _selectedStatusFilter = filter);
     ref.read(matchControllerProvider(widget.group.id).notifier).loadMatches(status: filter);
@@ -202,19 +231,27 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
               ),
             )
           : null,
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.primary))
-          : RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: () => ref
-                  .read(matchControllerProvider(widget.group.id).notifier)
-                  .loadMatches(status: _selectedStatusFilter),
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+      body: SafeArea(
+        top: false,
+        child: isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
+            : RefreshIndicator(
+                color: AppColors.primary,
+                onRefresh: () => ref
+                    .read(matchControllerProvider(widget.group.id).notifier)
+                    .loadMatches(status: _selectedStatusFilter),
+                child: ResponsivePageBody(
+                  maxWidth: 960,
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.all(
+                      PortalBreakpoints.horizontalPadding(context),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                     // Top Overview Quick Stats Card
                     _QuickStatsOverview(
                       groupName: widget.group.name,
@@ -293,31 +330,78 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
                             ),
                           ],
                         ),
-                        if (isOrganizer && allMatches.isNotEmpty)
-                          ElevatedButton.icon(
-                            onPressed: () => context.pushNamed(
-                              AppRoutes.slotListGenerator,
-                              extra: SlotListGeneratorArgs(
-                                tournament: widget.tournament,
-                                group: widget.group,
-                                match: allMatches.first,
+                        if (isOrganizer)
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _openBulkGenerateMatches,
+                                icon: const Icon(
+                                  Icons.bolt_rounded,
+                                  color: AppColors.primary,
+                                  size: 14,
+                                ),
+                                label: const Text(
+                                  'Bulk',
+                                  style: TextStyle(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  minimumSize: const Size(0, 32),
+                                  side: BorderSide(
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
                               ),
-                            ),
-                            icon: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 14),
-                            label: const Text(
-                              'Slot Graphic',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.surface,
-                              foregroundColor: AppColors.primary,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                side: const BorderSide(color: AppColors.primary),
-                              ),
-                              elevation: 0,
-                            ),
+                              if (allMatches.isNotEmpty)
+                                OutlinedButton.icon(
+                                  onPressed: () => context.pushNamed(
+                                    AppRoutes.slotListGenerator,
+                                    extra: SlotListGeneratorArgs(
+                                      tournament: widget.tournament,
+                                      group: widget.group,
+                                      match: allMatches.first,
+                                    ),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.auto_awesome_rounded,
+                                    color: AppColors.primary,
+                                    size: 14,
+                                  ),
+                                  label: const Text(
+                                    'Slot Graphic',
+                                    style: TextStyle(
+                                      color: AppColors.primary,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    minimumSize: const Size(0, 32),
+                                    side: const BorderSide(
+                                      color: AppColors.cardBorder,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                       ],
                     ),
@@ -341,6 +425,11 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
                             onEdit: () => _showMatchDialog(match: match),
                             onDelete: () => _deleteMatch(match),
                             onResults: () => _showResultsDialog(match),
+                            onRoom: () => _openRoomSheet(match),
+                            onProofs: () => showTournamentMatchProofsSheet(
+                              context,
+                              match: match,
+                            ),
                             onManageTeams: () => context.pushNamed(
                               AppRoutes.matchTeamList,
                               extra: MatchTeamListArgs(
@@ -355,8 +444,10 @@ class _MatchListPageState extends ConsumerState<MatchListPage> {
                     const SizedBox(height: 80), // Padding for FloatingActionButton
                   ],
                 ),
+                  ),
+                ),
               ),
-            ),
+      ),
     );
   }
 
@@ -645,6 +736,8 @@ class _MatchCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     required this.onResults,
+    required this.onRoom,
+    required this.onProofs,
     required this.onManageTeams,
     this.isOrganizer = false,
   });
@@ -655,6 +748,8 @@ class _MatchCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onResults;
+  final VoidCallback onRoom;
+  final VoidCallback onProofs;
   final VoidCallback onManageTeams;
   final bool isOrganizer;
 
@@ -678,13 +773,6 @@ class _MatchCard extends StatelessWidget {
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.cardBorder, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(14),
@@ -869,10 +957,48 @@ class _MatchCard extends StatelessWidget {
                                   ),
                                 );
                               }
+                              if (val == 'room') onRoom();
+                              if (val == 'proofs') onProofs();
                               if (val == 'edit') onEdit();
                               if (val == 'delete') onDelete();
                             },
                             itemBuilder: (context) => [
+                              if (isOrganizer)
+                                const PopupMenuItem(
+                                  value: 'room',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.meeting_room_outlined,
+                                        size: 16,
+                                        color: AppColors.primary,
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Room ID & Password',
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (isOrganizer)
+                                const PopupMenuItem(
+                                  value: 'proofs',
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.fact_check_outlined,
+                                        size: 16,
+                                        color: AppColors.accent,
+                                      ),
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Proofs & Disputes',
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               if (isOrganizer)
                                 const PopupMenuItem(
                                   value: 'slot_list',
@@ -977,159 +1103,150 @@ class _MatchCard extends StatelessWidget {
                   const Divider(color: AppColors.divider, height: 1),
                   const SizedBox(height: 10),
 
-                  // Action Row: Teams (X), Scores / Results
+                  // Action Row: Teams (X), Room, Scores / Results
                   Row(
                     children: [
                       if (isOrganizer) ...[
-                        // Teams Button (Navigates to MatchTeamListPage)
                         Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.inputFill,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: AppColors.cardBorder,
-                                width: 1,
-                              ),
+                          child: OutlinedButton.icon(
+                            onPressed: onManageTeams,
+                            icon: const Icon(
+                              Icons.people_alt_rounded,
+                              color: AppColors.textPrimary,
+                              size: 15,
                             ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: onManageTeams,
+                            label: Text(
+                              'Teams ($teamsCount)',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: AppColors.inputFill,
+                              side: const BorderSide(
+                                color: AppColors.cardBorder,
+                              ),
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Icons.people_alt_rounded,
-                                        color: AppColors.primary,
-                                        size: 16,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        'Teams ($teamsCount)',
-                                        style: const TextStyle(
-                                          color: AppColors.textPrimary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-
-                        // Results / Scores Button
+                        const SizedBox(width: 6),
                         Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [AppColors.primary, Color(0xFFFF8C00)],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                              ),
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.35),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
+                          child: OutlinedButton.icon(
+                            onPressed: onRoom,
+                            icon: Icon(
+                              Icons.meeting_room_outlined,
+                              color: match.isRoomPublished
+                                  ? AppColors.success
+                                  : AppColors.primary,
+                              size: 15,
                             ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: onResults,
+                            label: Text(
+                              match.isRoomPublished ? 'Room Live' : 'Room',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: match.isRoomPublished
+                                    ? AppColors.success
+                                    : AppColors.primary,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(
+                                color: (match.isRoomPublished
+                                        ? AppColors.success
+                                        : AppColors.primary)
+                                    .withValues(alpha: 0.5),
+                              ),
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 8),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        match.status == 'completed'
-                                            ? Icons.emoji_events_rounded
-                                            : Icons.scoreboard_outlined,
-                                        color: Colors.white,
-                                        size: 15,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        match.status == 'completed' ? 'Results' : 'Scores',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: onResults,
+                            icon: Icon(
+                              match.status == 'completed'
+                                  ? Icons.emoji_events_rounded
+                                  : Icons.scoreboard_outlined,
+                              color: Colors.white,
+                              size: 15,
+                            ),
+                            label: Text(
+                              match.status == 'completed'
+                                  ? 'Results'
+                                  : 'Scores',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              elevation: 0,
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
                               ),
                             ),
                           ),
                         ),
                       ] else ...[
-                        // View Standings Button for Players
                         Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [AppColors.primary, Color(0xFFFF8C00)],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
+                          child: ElevatedButton.icon(
+                            onPressed: () => context.pushNamed(
+                              AppRoutes.leaderboard,
+                              extra: LeaderboardArgs(
+                                tournament: tournament,
+                                type: LeaderboardType.match,
+                                id: match.id,
+                                name: match.name ?? 'Match ${match.matchNumber}',
                               ),
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.35),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
                             ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: () => context.pushNamed(
-                                  AppRoutes.leaderboard,
-                                  extra: LeaderboardArgs(
-                                    tournament: tournament,
-                                    type: LeaderboardType.match,
-                                    id: match.id,
-                                    name: match.name ?? 'Match ${match.matchNumber}',
-                                  ),
-                                ),
+                            icon: const Icon(
+                              Icons.emoji_events_outlined,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            label: const Text(
+                              'View Standings',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              elevation: 0,
+                              minimumSize: const Size(0, 38),
+                              shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 8),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.emoji_events_outlined,
-                                        color: Colors.white,
-                                        size: 16,
-                                      ),
-                                      SizedBox(width: 6),
-                                      Text(
-                                        'View Standings',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
                               ),
                             ),
                           ),

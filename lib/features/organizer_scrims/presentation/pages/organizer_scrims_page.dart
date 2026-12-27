@@ -7,13 +7,17 @@ import '../../../../core/routes/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/organizer_scrim_entity.dart';
 import '../controller/organizer_scrim_controller.dart';
 import '../widgets/create_scrim_series_sheet.dart';
 import '../widgets/scrim_ui_helpers.dart';
 
 class OrganizerScrimsPage extends ConsumerStatefulWidget {
-  const OrganizerScrimsPage({super.key});
+  const OrganizerScrimsPage({super.key, this.embedded = false});
+
+  /// True when shown inside the HomePage tab shell so no duplicate AppBar is rendered.
+  final bool embedded;
 
   @override
   ConsumerState<OrganizerScrimsPage> createState() =>
@@ -116,33 +120,38 @@ class _OrganizerScrimsPageState extends ConsumerState<OrganizerScrimsPage> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        elevation: 0,
-        titleSpacing: AppSpacing.sm,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Scrims Management', style: AppTextStyles.titleMedium),
-            Text(
-              '$totalCount total series • $activeCount live',
-              style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              backgroundColor: AppColors.surface,
+              elevation: 0,
+              titleSpacing: AppSpacing.sm,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Scrims Management',
+                    style: AppTextStyles.titleMedium,
+                  ),
+                  Text(
+                    '$totalCount total series • $activeCount live',
+                    style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
+                  ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  onPressed: state.isLoading
+                      ? null
+                      : () => notifier.fetchSeriesList(refresh: true),
+                  tooltip: 'Refresh',
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            onPressed: state.isLoading
-                ? null
-                : () => notifier.fetchSeriesList(refresh: true),
-            tooltip: 'Refresh',
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: state.isMutating ? null : _onCreateSeries,
         backgroundColor: AppColors.primary,
@@ -152,19 +161,55 @@ class _OrganizerScrimsPageState extends ConsumerState<OrganizerScrimsPage> {
       ),
       body: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            Container(
-              color: AppColors.surface,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.sm + 4,
-              ),
-              child: Column(
-                children: [
-                  // ── KPI Summary Row ──
+        child: ResponsivePageBody(
+          maxWidth: 1080,
+          child: Column(
+            children: [
+              Container(
+                color: AppColors.surface,
+                padding: EdgeInsets.fromLTRB(
+                  PortalBreakpoints.horizontalPadding(context),
+                  AppSpacing.sm,
+                  PortalBreakpoints.horizontalPadding(context),
+                  AppSpacing.sm + 4,
+                ),
+                child: Column(
+                  children: [
+                    if (widget.embedded) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Scrims Management',
+                                  style: AppTextStyles.titleMedium,
+                                ),
+                                Text(
+                                  '$totalCount total series • $activeCount live',
+                                  style: AppTextStyles.bodySmall
+                                      .copyWith(fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: state.isLoading
+                                ? null
+                                : () => notifier.fetchSeriesList(refresh: true),
+                            tooltip: 'Refresh',
+                            icon: const Icon(
+                              Icons.refresh_rounded,
+                              color: AppColors.textSecondary,
+                              size: 20,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
+                    // ── KPI Summary Row ──
                   Row(
                     children: [
                       Expanded(
@@ -288,6 +333,7 @@ class _OrganizerScrimsPageState extends ConsumerState<OrganizerScrimsPage> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );
@@ -813,7 +859,7 @@ class _SeriesCard extends StatelessWidget {
                     else
                       Expanded(
                         child: Text(
-                          '${series.slots.length} slot(s) configured',
+                          '${series.slots.length} lobby(ies) configured',
                           style: AppTextStyles.bodySmall.copyWith(fontSize: 11),
                         ),
                       ),

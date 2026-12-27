@@ -7,10 +7,12 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/group_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../controller/group_controller.dart';
 import '../controller/team_controller.dart';
+import '../widgets/organizer_tournament_sheets.dart';
 
 import 'package:tournax/core/widgets/app_cached_network_image.dart';
 
@@ -182,7 +184,7 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
               const Text('Select Team', style: AppTextStyles.bodyMedium),
               const SizedBox(height: AppSpacing.sm),
               DropdownButtonFormField<int>(
-                value: selectedTeamId,
+                initialValue: selectedTeamId,
                 dropdownColor: AppColors.cardBackground,
                 style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
                 decoration: _dialogInputDecoration(),
@@ -232,6 +234,9 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
         ),
       ),
     ).then((result) async {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => seedController.dispose(),
+      );
       if (result == null || !mounted) return;
 
       final tId = result['teamId'] as int;
@@ -416,6 +421,30 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
         ],
       ),
       actions: [
+        if (widget.isOrganizer)
+          IconButton(
+            icon: const Icon(
+              Icons.tune_rounded,
+              color: AppColors.primary,
+              size: 22,
+            ),
+            tooltip: 'Bulk Group Tools',
+            onPressed: () async {
+              final changed = await showBulkGroupToolsSheet(
+                context,
+                ref: ref,
+                roundId: widget.roundId,
+              );
+              if (changed == true && mounted) {
+                ref
+                    .read(groupControllerProvider(widget.roundId).notifier)
+                    .fetchGroups();
+                ref
+                    .read(teamControllerProvider(widget.tournament.id).notifier)
+                    .fetchTeams();
+              }
+            },
+          ),
         IconButton(
           icon: const Icon(
             Icons.emoji_events_outlined,
@@ -459,13 +488,17 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
           color: AppColors.primary,
           onRefresh: () =>
               ref.read(groupControllerProvider(widget.roundId).notifier).fetchGroups(),
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          child: ResponsivePageBody(
+            maxWidth: 960,
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.all(
+                PortalBreakpoints.horizontalPadding(context),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 // Top Quick Stats Overview Container
                 _QuickStatsOverview(
                   tournament: widget.tournament,
@@ -529,56 +562,35 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
                           const SizedBox(width: 8),
                         ],
                         if (widget.isOrganizer)
-                          InkWell(
-                            onTap: () => context.pushNamed(
-                            AppRoutes.createGroup,
-                            extra: GroupArgs(
-                              tournament: widget.tournament,
-                              roundId: widget.roundId,
-                            ),
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [AppColors.primary, Color(0xFFFF8C00)],
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
+                          FilledButton.icon(
+                            onPressed: () => context.pushNamed(
+                              AppRoutes.createGroup,
+                              extra: GroupArgs(
+                                tournament: widget.tournament,
+                                roundId: widget.roundId,
                               ),
-                              borderRadius: BorderRadius.circular(8),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.3),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.add_rounded,
-                                  color: Colors.white,
-                                  size: 16,
-                                ),
-                                SizedBox(width: 4),
-                                Text(
-                                  'Add Group',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
+                            icon: const Icon(Icons.add_rounded, size: 16),
+                            label: const Text(
+                              'Add Group',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ],
@@ -695,6 +707,7 @@ class _GroupListPageState extends ConsumerState<GroupListPage> {
               ],
             ),
           ),
+        ),
         ),
     };
   }
@@ -1457,45 +1470,23 @@ class _ManageGroupTeamsBottomSheet extends StatelessWidget {
           // Bottom Action Button: Add Team to Group
           SizedBox(
             width: double.infinity,
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [AppColors.primary, Color(0xFFFF8C00)],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
+            height: 44,
+            child: ElevatedButton.icon(
+              onPressed: onAddTeam,
+              icon: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+              label: const Text(
+                'Add Team to Group',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.35),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onAddTeam,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                        SizedBox(width: 6),
-                        Text(
-                          'Add Team to Group',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ),
               ),
             ),
@@ -1554,45 +1545,26 @@ class _EmptyState extends StatelessWidget {
             ),
             if (isOrganizer) ...[
               const SizedBox(height: AppSpacing.xl),
-              Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [AppColors.primary, Color(0xFFFF8C00)],
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
+              ElevatedButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, color: Colors.white, size: 20),
+                label: const Text(
+                  'Add First Group',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
                 ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: onAdd,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.add_rounded, color: Colors.white, size: 20),
-                          SizedBox(width: 6),
-                          Text(
-                            'Add First Group',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ),
                 ),
               ),

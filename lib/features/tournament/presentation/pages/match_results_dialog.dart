@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/match_entity.dart';
 import '../../domain/entities/match_result_entity.dart';
 import '../controller/match_result_controller.dart';
@@ -153,15 +154,37 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
         .saveResults(resultsList);
 
     if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Match results submitted successfully'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showPortalSnackBar(context, 'Match results submitted successfully.');
       widget.onSuccess();
       Navigator.of(context).pop();
     }
+  }
+
+  void _autoNumberRanks() {
+    for (var i = 0; i < widget.match.teams.length; i++) {
+      final team = widget.match.teams[i];
+      _getRankCtrl(team.id, i + 1).text = '${i + 1}';
+    }
+    setState(() {});
+  }
+
+  Set<int> _findDuplicateRanks() {
+    final seen = <int, int>{};
+    for (var i = 0; i < widget.match.teams.length; i++) {
+      final r = int.tryParse(_getRankCtrl(widget.match.teams[i].id, i + 1).text);
+      if (r != null && r > 0) {
+        seen[r] = (seen[r] ?? 0) + 1;
+      }
+    }
+    return seen.entries.where((e) => e.value > 1).map((e) => e.key).toSet();
+  }
+
+  int _totalKills() {
+    var total = 0;
+    for (final team in widget.match.teams) {
+      total += int.tryParse(_getKillsCtrl(team.id).text) ?? 0;
+    }
+    return total;
   }
 
   Future<void> _deleteResults() async {
@@ -195,12 +218,7 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
         .clearResults();
 
     if (success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Match results cleared successfully'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      showPortalSnackBar(context, 'Match results cleared successfully.');
       widget.onSuccess();
       Navigator.of(context).pop();
     }
@@ -213,6 +231,8 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
     final isSaving = state.saveStatus == MatchResultStatus.loading;
     final isDeleting = state.deleteStatus == MatchResultStatus.loading;
     final screenSize = MediaQuery.of(context).size;
+    final dupRanks = _findDuplicateRanks();
+    final totalKills = _totalKills();
 
     ref.listen(matchResultControllerProvider(widget.match.id), (prev, next) {
       if (prev?.status == MatchResultStatus.loading && next.status == MatchResultStatus.success) {
@@ -285,15 +305,96 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (widget.match.teams.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
-                          child: Text(
-                            'No teams in this match. Please assign teams to the match first.',
-                            style: AppTextStyles.bodyMedium.copyWith(fontStyle: FontStyle.italic),
-                            textAlign: TextAlign.center,
-                          ),
+                        const PortalStateView(
+                          compact: true,
+                          icon: Icons.groups_outlined,
+                          title: 'No teams in this match',
+                          message:
+                              'Assign teams to this match before entering results.',
                         )
-                      else
+                      else ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.cardBackground,
+                            borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                            border: Border.all(color: AppColors.cardBorder),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${widget.match.teams.length} teams • $totalKills kills',
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _autoNumberRanks,
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
+                                ),
+                                icon: const Icon(
+                                  Icons.format_list_numbered_rounded,
+                                  size: 15,
+                                  color: AppColors.primary,
+                                ),
+                                label: const Text(
+                                  'Auto #',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (dupRanks.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: AppSpacing.sm + 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.warning.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(AppRadius.sm + 2),
+                              border: Border.all(
+                                color: AppColors.warning.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 16,
+                                  color: AppColors.warning,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Duplicate rank(s): ${(dupRanks.toList()..sort()).map((r) => '#$r').join(', ')}',
+                                    style: AppTextStyles.bodySmall.copyWith(
+                                      color: AppColors.warning,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ListView.separated(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -305,22 +406,44 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                             final killsCtrl = _getKillsCtrl(team.id);
                             final bonusCtrl = _getBonusCtrl(team.id);
                             final penaltyCtrl = _getPenaltyCtrl(team.id);
+                            final parsedRank = int.tryParse(rankCtrl.text);
+                            final isDup = parsedRank != null &&
+                                dupRanks.contains(parsedRank);
 
                             return Container(
                               padding: const EdgeInsets.all(AppSpacing.md),
                               decoration: BoxDecoration(
                                 color: AppColors.cardBackground,
                                 borderRadius: BorderRadius.circular(AppRadius.md),
-                                border: Border.all(color: AppColors.divider),
+                                border: Border.all(
+                                  color: isDup
+                                      ? AppColors.warning.withValues(alpha: 0.7)
+                                      : AppColors.divider,
+                                ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    team.name,
-                                    style: AppTextStyles.titleMedium.copyWith(fontSize: 14),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          team.name,
+                                          style: AppTextStyles.titleMedium.copyWith(fontSize: 14),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (team.slot != null)
+                                        Text(
+                                          'Slot #${team.slot}',
+                                          style: AppTextStyles.bodySmall.copyWith(
+                                            fontSize: 10.5,
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                   const SizedBox(height: AppSpacing.sm),
                                   Row(
@@ -334,11 +457,20 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                                             const SizedBox(height: 4),
                                             TextFormField(
                                               controller: rankCtrl,
+                                              onChanged: (_) => setState(() {}),
                                               keyboardType: TextInputType.number,
                                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                                               style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
-                                              decoration: _inputDecoration(),
-                                              validator: (v) => v == null || v.trim().isEmpty ? 'Required' : null,
+                                              decoration: _inputDecoration(
+                                                borderColor: isDup
+                                                    ? AppColors.warning
+                                                    : null,
+                                              ),
+                                              validator: (v) {
+                                                final n = int.tryParse(v?.trim() ?? '');
+                                                if (n == null || n < 1) return '≥ 1';
+                                                return null;
+                                              },
                                             ),
                                           ],
                                         ),
@@ -353,6 +485,7 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                                             const SizedBox(height: 4),
                                             TextFormField(
                                               controller: killsCtrl,
+                                              onChanged: (_) => setState(() {}),
                                               keyboardType: TextInputType.number,
                                               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                                               style: const TextStyle(color: AppColors.textPrimary, fontSize: 13),
@@ -411,6 +544,7 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                             );
                           },
                         ),
+                      ],
                       if (state.errorMessage != null) ...[
                         const SizedBox(height: AppSpacing.md),
                         Text(
@@ -424,7 +558,11 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
               ),
       ),
       actions: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
           children: [
             if (state.results.isNotEmpty)
               TextButton(
@@ -434,17 +572,22 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(color: AppColors.error, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: AppColors.error,
+                          strokeWidth: 2,
+                        ),
                       )
-                    : const Text('Delete Results'),
+                    : const Text('Clear'),
               ),
-            const Spacer(),
             TextButton(
-              onPressed: isSaving || isDeleting ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+              onPressed:
+                  isSaving || isDeleting ? null : () => Navigator.of(context).pop(),
+              child: const Text(
+                'Cancel',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
             ),
-            if (widget.match.teams.isNotEmpty) ...[
-              const SizedBox(width: AppSpacing.sm),
+            if (widget.match.teams.isNotEmpty)
               FilledButton(
                 onPressed: isSaving || isDeleting ? null : _submit,
                 style: FilledButton.styleFrom(
@@ -455,32 +598,34 @@ class _MatchResultsDialogState extends ConsumerState<MatchResultsDialog> {
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(color: AppColors.textPrimary, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          color: AppColors.textPrimary,
+                          strokeWidth: 2,
+                        ),
                       )
-                    : const Text('Save'),
+                    : const Text('Save Results'),
               ),
-            ],
           ],
         ),
       ],
     );
   }
 
-  InputDecoration _inputDecoration() => InputDecoration(
+  InputDecoration _inputDecoration({Color? borderColor}) => InputDecoration(
         filled: true,
         fillColor: AppColors.inputFill,
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: const BorderSide(color: AppColors.inputBorder),
+          borderSide: BorderSide(color: borderColor ?? AppColors.inputBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: const BorderSide(color: AppColors.inputBorder),
+          borderSide: BorderSide(color: borderColor ?? AppColors.inputBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: borderColor ?? AppColors.primary, width: 1.5),
         ),
       );
 }

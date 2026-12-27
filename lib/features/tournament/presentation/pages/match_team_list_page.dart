@@ -10,6 +10,7 @@ import '../../../../core/routes/route_args.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/group_entity.dart';
 import '../../domain/entities/match_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
@@ -279,42 +280,34 @@ class _MatchTeamListPageState extends ConsumerState<MatchTeamListPage> {
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
         ),
       ),
-      body: Listener(
-        onPointerMove: (event) => _handleDragPointerMove(event.position),
-        onPointerUp: (_) => _stopAutoScroll(),
-        onPointerCancel: (_) => _stopAutoScroll(),
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: () => ref.read(matchControllerProvider(widget.group.id).notifier).loadMatches(),
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Premium Match Overview Banner Card
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppColors.cardBackground,
-                        AppColors.surface,
-                      ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.cardBorder, width: 1),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+      body: SafeArea(
+        top: false,
+        child: Listener(
+          onPointerMove: (event) => _handleDragPointerMove(event.position),
+          onPointerUp: (_) => _stopAutoScroll(),
+          onPointerCancel: (_) => _stopAutoScroll(),
+          child: RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () => ref.read(matchControllerProvider(widget.group.id).notifier).loadMatches(),
+            child: ResponsivePageBody(
+              maxWidth: 960,
+              child: SingleChildScrollView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(
+                  PortalBreakpoints.horizontalPadding(context),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Match Overview Banner Card
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.cardBackground,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.cardBorder, width: 1),
                       ),
-                    ],
-                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -815,6 +808,8 @@ class _MatchTeamListPageState extends ConsumerState<MatchTeamListPage> {
                   ),
                 const SizedBox(height: 80), // Extra space for FloatingActionButton
               ],
+            ),
+              ),
             ),
           ),
         ),

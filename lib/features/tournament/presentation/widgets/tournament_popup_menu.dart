@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 
-enum TournamentAction { edit, leaderboard, addTeams }
+enum TournamentAction {
+  edit,
+  leaderboard,
+  addTeams,
+  updateStatus,
+  toggleRegistration,
+  polls,
+  copyPublicLink,
+  copyObsLink,
+}
 
 class TournamentPopupMenu extends StatelessWidget {
   const TournamentPopupMenu({
     super.key,
     required this.onSelected,
     this.isOrganizer = false,
+    this.hasObsToken = false,
+    this.registrationIsOpen,
   });
 
   final ValueChanged<TournamentAction> onSelected;
   final bool isOrganizer;
+  final bool hasObsToken;
+  final bool? registrationIsOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -22,30 +35,63 @@ class TournamentPopupMenu extends StatelessWidget {
         size: 20,
       ),
       color: AppColors.surface,
-      elevation: 8,
+      elevation: 6,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: const BorderSide(color: AppColors.cardBorder, width: 1),
       ),
       onSelected: onSelected,
       itemBuilder: (context) => [
-        if (isOrganizer)
+        if (isOrganizer) ...[
           _buildItem(
             value: TournamentAction.edit,
             icon: Icons.edit_outlined,
             label: 'Edit',
           ),
-        if (isOrganizer)
           _buildItem(
             value: TournamentAction.addTeams,
             icon: Icons.groups_2_outlined,
-            label: 'Add Teams',
+            label: 'Manage Teams',
           ),
+          _buildItem(
+            value: TournamentAction.updateStatus,
+            icon: Icons.flag_outlined,
+            label: 'Update Status',
+          ),
+          _buildItem(
+            value: TournamentAction.toggleRegistration,
+            icon: registrationIsOpen == true
+                ? Icons.lock_outline_rounded
+                : Icons.how_to_reg_outlined,
+            label: registrationIsOpen == true
+                ? 'Close Registration'
+                : 'Open Registration',
+          ),
+          _buildItem(
+            value: TournamentAction.polls,
+            icon: Icons.poll_outlined,
+            label: 'Polls',
+          ),
+          const PopupMenuDivider(height: 1),
+        ],
         _buildItem(
           value: TournamentAction.leaderboard,
           icon: Icons.emoji_events_outlined,
           label: 'Leaderboard',
         ),
+        if (isOrganizer) ...[
+          _buildItem(
+            value: TournamentAction.copyPublicLink,
+            icon: Icons.link_rounded,
+            label: 'Copy Public Link',
+          ),
+          if (hasObsToken)
+            _buildItem(
+              value: TournamentAction.copyObsLink,
+              icon: Icons.cast_rounded,
+              label: 'Copy OBS Link',
+            ),
+        ],
       ],
     );
   }

@@ -54,6 +54,8 @@ import '../../features/profile/presentation/pages/help_support_page.dart';
 import '../../features/profile/presentation/pages/about_tournax_page.dart';
 import '../../features/organizer_scrims/presentation/pages/organizer_scrims_page.dart';
 import '../../features/organizer_scrims/presentation/pages/organizer_scrim_detail_page.dart';
+import '../../features/organizer_dashboard/presentation/pages/organizer_organization_page.dart';
+import '../../features/organizer_dashboard/presentation/pages/organizer_subscription_page.dart';
 import 'route_args.dart';
 
 abstract final class AppRoutes {
@@ -106,6 +108,8 @@ abstract final class AppRoutes {
   static const String aboutTournax = '/about-tournax';
   static const String organizerScrims = '/organizer/scrims';
   static const String organizerScrimDetail = '/organizer/scrims/detail';
+  static const String organizerOrganization = '/organizer/organization';
+  static const String organizerSubscription = '/organizer/subscription';
 }
 
 class AuthNotifier extends ChangeNotifier {
@@ -551,6 +555,16 @@ GoRouter buildRouter(Ref ref, String? initialToken) {
         builder: (context, state) => OrganizerScrimDetailPage(
           seriesId: state.extra as int,
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.organizerOrganization,
+        name: AppRoutes.organizerOrganization,
+        builder: (context, state) => const OrganizerOrganizationPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.organizerSubscription,
+        name: AppRoutes.organizerSubscription,
+        builder: (context, state) => const OrganizerSubscriptionPage(),
       ),
     ],
   );

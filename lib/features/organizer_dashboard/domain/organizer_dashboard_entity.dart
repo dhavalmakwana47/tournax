@@ -50,16 +50,113 @@ class OrganizerOrgSummaryEntity extends Equatable {
     this.configured = false,
     this.name,
     this.logoUrl,
+    this.hasLogo = false,
+    this.hasContactEmail = false,
+    this.hasBio = false,
+    this.linksCount = 0,
     this.completionPercent = 0,
   });
 
   final bool configured;
   final String? name;
   final String? logoUrl;
+  final bool hasLogo;
+  final bool hasContactEmail;
+  final bool hasBio;
+  final int linksCount;
   final int completionPercent;
 
   @override
-  List<Object?> get props => [configured, name, logoUrl, completionPercent];
+  List<Object?> get props => [
+        configured,
+        name,
+        logoUrl,
+        hasLogo,
+        hasContactEmail,
+        hasBio,
+        linksCount,
+        completionPercent,
+      ];
+}
+
+class OrganizerActionableMatchEntity extends Equatable {
+  const OrganizerActionableMatchEntity({
+    required this.id,
+    required this.matchNumber,
+    required this.name,
+    this.map,
+    required this.status,
+    this.scheduledAt,
+    this.teamsCount = 0,
+    required this.tournamentId,
+    required this.tournamentName,
+    this.stageName,
+    this.roundName,
+    this.groupName,
+  });
+
+  final int id;
+  final int matchNumber;
+  final String name;
+  final String? map;
+  final String status;
+  final String? scheduledAt;
+  final int teamsCount;
+  final int tournamentId;
+  final String tournamentName;
+  final String? stageName;
+  final String? roundName;
+  final String? groupName;
+
+  @override
+  List<Object?> get props => [
+        id,
+        matchNumber,
+        name,
+        map,
+        status,
+        scheduledAt,
+        teamsCount,
+        tournamentId,
+        tournamentName,
+        stageName,
+        roundName,
+        groupName,
+      ];
+}
+
+class OrganizerOpenRegTournamentEntity extends Equatable {
+  const OrganizerOpenRegTournamentEntity({
+    required this.id,
+    required this.name,
+    required this.slug,
+    this.joinedTeamsCount = 0,
+    this.maxTeams = 0,
+    this.remainingSlots = 0,
+    this.registrationEnd,
+    this.publicRegisterUrl,
+  });
+
+  final int id;
+  final String name;
+  final String slug;
+  final int joinedTeamsCount;
+  final int maxTeams;
+  final int remainingSlots;
+  final String? registrationEnd;
+  final String? publicRegisterUrl;
+
+  @override
+  List<Object?> get props => [
+        id,
+        name,
+        slug,
+        joinedTeamsCount,
+        maxTeams,
+        remainingSlots,
+        registrationEnd,
+        publicRegisterUrl,
+      ];
 }
 
 class OrganizerRequestPlayerEntity extends Equatable {
@@ -166,15 +263,25 @@ class OrganizerDashboardEntity extends Equatable {
   const OrganizerDashboardEntity({
     required this.stats,
     this.pendingRequests = const [],
+    this.actionableMatches = const [],
+    this.openRegistrations = const [],
     this.organization = const OrganizerOrgSummaryEntity(),
   });
 
   final OrganizerDashboardStatsEntity stats;
   final List<OrganizerParticipationRequestEntity> pendingRequests;
+  final List<OrganizerActionableMatchEntity> actionableMatches;
+  final List<OrganizerOpenRegTournamentEntity> openRegistrations;
   final OrganizerOrgSummaryEntity organization;
 
   @override
-  List<Object?> get props => [stats, pendingRequests, organization];
+  List<Object?> get props => [
+        stats,
+        pendingRequests,
+        actionableMatches,
+        openRegistrations,
+        organization,
+      ];
 }
 
 class OrganizerRequestsPayloadEntity extends Equatable {
@@ -240,10 +347,46 @@ abstract final class OrganizerDashboardParser {
         ),
       ),
       pendingRequests: _list(data['pending_requests']).map(parseRequest).toList(),
+      actionableMatches: _list(data['actionable_matches'])
+          .map(
+            (x) => OrganizerActionableMatchEntity(
+              id: _int(x['id']),
+              matchNumber: _int(x['match_number']),
+              name: _str(x['name']) ?? 'Match #${_int(x['match_number'])}',
+              map: _str(x['map']),
+              status: _str(x['status']) ?? 'scheduled',
+              scheduledAt: _str(x['scheduled_at']),
+              teamsCount: _int(x['teams_count']),
+              tournamentId: _int(x['tournament_id']),
+              tournamentName: _str(x['tournament_name']) ?? 'Tournament',
+              stageName: _str(x['stage_name']),
+              roundName: _str(x['round_name']),
+              groupName: _str(x['group_name']),
+            ),
+          )
+          .toList(),
+      openRegistrations: _list(data['open_registration_tournaments'])
+          .map(
+            (x) => OrganizerOpenRegTournamentEntity(
+              id: _int(x['id']),
+              name: _str(x['name']) ?? 'Tournament',
+              slug: _str(x['slug']) ?? '',
+              joinedTeamsCount: _int(x['joined_teams_count']),
+              maxTeams: _int(x['max_teams']),
+              remainingSlots: _int(x['remaining_slots']),
+              registrationEnd: _str(x['registration_end']),
+              publicRegisterUrl: _str(x['public_register_url']),
+            ),
+          )
+          .toList(),
       organization: OrganizerOrgSummaryEntity(
         configured: _bool(org['configured']),
         name: _str(org['name']),
         logoUrl: _str(org['logo_url']),
+        hasLogo: _bool(org['has_logo']),
+        hasContactEmail: _bool(org['has_contact_email']),
+        hasBio: _bool(org['has_bio']),
+        linksCount: _int(org['links_count']),
         completionPercent: _int(org['completion_percent']),
       ),
     );

@@ -10,6 +10,7 @@ class TournamentMetaModel {
     this.statuses = const [],
     this.stageStatuses = const [],
     this.roundStatuses = const [],
+    this.games = const [],
   });
 
   final List<MetaOption> modes;
@@ -20,6 +21,7 @@ class TournamentMetaModel {
   final List<MetaOption> statuses;
   final List<MetaOption> stageStatuses;
   final List<MetaOption> roundStatuses;
+  final List<MetaOption> games;
 
   factory TournamentMetaModel.fromJson(Map<String, dynamic> json) {
     List<MetaOption> toOptionList(dynamic raw) {
@@ -65,6 +67,15 @@ class TournamentMetaModel {
       statuses: parsedStatuses.isNotEmpty ? parsedStatuses : defaultStatuses,
       stageStatuses: parsedStageStatuses.isNotEmpty ? parsedStageStatuses : defaultStageStatuses,
       roundStatuses: parsedRoundStatuses.isNotEmpty ? parsedRoundStatuses : defaultRoundStatuses,
+      games: json['games'] is List
+          ? (json['games'] as List)
+              .whereType<Map>()
+              .map((g) => MetaOption(
+                    value: g['id'].toString(),
+                    label: g['name'].toString(),
+                  ))
+              .toList()
+          : const [],
     );
   }
 
@@ -77,5 +88,6 @@ class TournamentMetaModel {
         statuses: statuses,
         stageStatuses: stageStatuses,
         roundStatuses: roundStatuses,
+        games: games,
       );
 }

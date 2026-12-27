@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/utils/validators.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/team_entity.dart';
 import '../../domain/entities/tournament_entity.dart';
 import '../controller/team_controller.dart';
@@ -109,58 +110,72 @@ class _EditTeamPageState extends ConsumerState<EditTeamPage> {
           ],
         ),
       ),
-      body: !_prefilled
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.primary))
-          : Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Team Name', style: AppTextStyles.bodyMedium),
-                    const SizedBox(height: AppSpacing.xs),
-                    TextFormField(
-                      controller: _nameCtrl,
-                      style: const TextStyle(color: AppColors.textPrimary),
-                      decoration: _inputDecoration('e.g. Team Alpha').copyWith(
-                        errorText: fieldErrors['name'],
-                      ),
-                      validator: (v) => Validators.required(v),
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submit(),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    FilledButton(
-                      onPressed: isLoading ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.textPrimary,
-                        disabledBackgroundColor:
-                            AppColors.primary.withValues(alpha: 0.5),
-                        padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.md),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.md),
-                        ),
-                      ),
-                      child: isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.textPrimary,
+      body: SafeArea(
+        top: false,
+        child: !_prefilled
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
+            : ResponsivePageBody(
+                maxWidth: 680,
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(
+                    PortalBreakpoints.horizontalPadding(context),
+                  ),
+                  child: Form(
+                    key: _formKey,
+                    child: PortalCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('Team Name', style: AppTextStyles.bodyMedium),
+                          const SizedBox(height: AppSpacing.xs),
+                          TextFormField(
+                            controller: _nameCtrl,
+                            style: const TextStyle(color: AppColors.textPrimary),
+                            decoration: _inputDecoration('e.g. Team Alpha').copyWith(
+                              errorText: fieldErrors['name'],
+                            ),
+                            validator: (v) => Validators.required(v),
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _submit(),
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          FilledButton(
+                            onPressed: isLoading ? null : _submit,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.textPrimary,
+                              disabledBackgroundColor:
+                                  AppColors.primary.withValues(alpha: 0.5),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.md,
                               ),
-                            )
-                          : const Text('Save Changes',
-                              style: AppTextStyles.labelLarge),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(AppRadius.md),
+                              ),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Save Changes',
+                                    style: AppTextStyles.labelLarge,
+                                  ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 

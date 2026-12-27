@@ -20,6 +20,7 @@ class TournamentMetaEntity extends Equatable {
     List<MetaOption>? statuses,
     List<MetaOption>? stageStatuses,
     List<MetaOption>? roundStatuses,
+    this.games = const [],
   })  : _statuses = statuses,
         _stageStatuses = stageStatuses,
         _roundStatuses = roundStatuses;
@@ -29,6 +30,7 @@ class TournamentMetaEntity extends Equatable {
   final List<MetaOption> playerRoles;
   final List<MetaOption> stageTypes;
   final List<MetaOption> leaderboardTypes;
+  final List<MetaOption> games;
   final List<MetaOption>? _statuses;
   final List<MetaOption>? _stageStatuses;
   final List<MetaOption>? _roundStatuses;
@@ -75,5 +77,6 @@ class TournamentMetaEntity extends Equatable {
         statuses,
         stageStatuses,
         roundStatuses,
+        games,
       ];
 }

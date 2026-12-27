@@ -38,6 +38,7 @@ class TournamentRepositoryImpl implements TournamentRepository {
 
   @override
   Future<TournamentEntity> createTournament({
+    int? gameId,
     required String name,
     required String mode,
     required String tournamentType,
@@ -46,6 +47,7 @@ class TournamentRepositoryImpl implements TournamentRepository {
     required String startDate,
     required String endDate,
     String? description,
+    String? whatsappNumber,
     String? registrationStart,
     String? registrationEnd,
     bool checkInEnabled = false,
@@ -57,6 +59,7 @@ class TournamentRepositoryImpl implements TournamentRepository {
   }) async {
     if (!await networkInfo.isConnected) throw ApiException.noInternet();
     final data = <String, dynamic>{
+      if (gameId != null) 'game_id': gameId,
       'name': name,
       'mode': mode,
       'tournament_type': tournamentType,
@@ -66,6 +69,8 @@ class TournamentRepositoryImpl implements TournamentRepository {
       'end_date': endDate,
       if (description != null && description.isNotEmpty)
         'description': description,
+      if (whatsappNumber != null && whatsappNumber.isNotEmpty)
+        'whatsapp_number': whatsappNumber,
       if (registrationStart != null) 'registration_start': registrationStart,
       if (registrationEnd != null) 'registration_end': registrationEnd,
       'check_in_enabled': checkInEnabled,
@@ -119,7 +124,15 @@ class TournamentRepositoryImpl implements TournamentRepository {
         leaderboardType: m.leaderboardType,
         rules: m.rules,
         createdAt: m.createdAt,
+        gameId: m.gameId,
+        gameName: m.gameName,
+        registeredTeamsCount: m.registeredTeamsCount,
+        stagesCount: m.stagesCount,
+        registrationIsOpen: m.registrationIsOpen,
+        registrationLabel: m.registrationLabel,
+        organizationName: m.organizationName,
         whatsappNumber: m.whatsappNumber,
+        obsToken: m.obsToken,
         stages: m.stages != null
             ? TournamentStagesEntity(
                 total: m.stages!.total,

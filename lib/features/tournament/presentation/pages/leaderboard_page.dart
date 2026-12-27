@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/routes/route_args.dart';
+import '../../../../core/widgets/portal_ui.dart';
 import '../../domain/entities/leaderboard_item_entity.dart';
 import '../controller/leaderboard_controller.dart';
 
@@ -77,8 +78,8 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage> {
           if (isOrganizer)
             Padding(
               padding: const EdgeInsets.only(right: 10),
-              child: InkWell(
-                onTap: () {
+              child: OutlinedButton.icon(
+                onPressed: () {
                   context.pushNamed(
                     AppRoutes.leaderboardGenerator,
                     extra: LeaderboardGeneratorArgs(
@@ -88,41 +89,46 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage> {
                     ),
                   );
                 },
-                borderRadius: BorderRadius.circular(8),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: AppColors.primary),
+                icon: const Icon(
+                  Icons.palette_outlined,
+                  color: AppColors.primary,
+                  size: 15,
+                ),
+                label: const Text(
+                  'Graphic',
+                  style: TextStyle(
+                    color: AppColors.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.palette_outlined, color: AppColors.primary, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'Graphic',
-                        style: TextStyle(
-                          color: AppColors.primary,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 34),
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  side: BorderSide(
+                    color: AppColors.primary.withValues(alpha: 0.5),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: () => ref
-            .read(leaderboardControllerProvider(widget.args).notifier)
-            .fetchStandings(),
-        color: AppColors.primary,
-        backgroundColor: AppColors.surface,
-        child: _buildBody(state),
+      body: SafeArea(
+        top: false,
+        child: RefreshIndicator(
+          onRefresh: () => ref
+              .read(leaderboardControllerProvider(widget.args).notifier)
+              .fetchStandings(),
+          color: AppColors.primary,
+          backgroundColor: AppColors.surface,
+          child: ResponsivePageBody(
+            maxWidth: 880,
+            child: _buildBody(state),
+          ),
+        ),
       ),
     );
   }
@@ -137,57 +143,27 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage> {
       case LeaderboardStatus.empty:
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-            const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.emoji_events_outlined, size: 64, color: AppColors.textSecondary),
-                  SizedBox(height: AppSpacing.md),
-                  Text(
-                    'No standings available yet.',
-                    style: AppTextStyles.titleMedium,
-                  ),
-                  SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Submit match results to generate leaderboards.',
-                    style: AppTextStyles.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: const [
+            SizedBox(height: 60),
+            PortalStateView(
+              icon: Icons.emoji_events_outlined,
+              title: 'No standings available yet',
+              message: 'Submit match results to generate leaderboards.',
             ),
           ],
         );
       case LeaderboardStatus.error:
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            SizedBox(height: MediaQuery.of(context).size.height * 0.3),
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 64, color: AppColors.error),
-                  SizedBox(height: AppSpacing.md),
-                  Text(
-                    state.errorMessage ?? 'An error occurred.',
-                    style: AppTextStyles.titleMedium,
-                  ),
-                  SizedBox(height: AppSpacing.md),
-                  ElevatedButton(
-                    onPressed: () => ref
-                        .read(leaderboardControllerProvider(widget.args).notifier)
-                        .fetchStandings(),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.textPrimary,
-                    ),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
+            const SizedBox(height: 60),
+            PortalStateView.error(
+              message: state.errorMessage ?? 'An error occurred.',
+              onRetry: () => ref
+                  .read(leaderboardControllerProvider(widget.args).notifier)
+                  .fetchStandings(),
             ),
           ],
         );
@@ -198,10 +174,52 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage> {
 
   Widget _buildLeaderboardTable(List<LeaderboardItemEntity> items) {
     final hasPodium = items.length >= 2;
+    final totalKills = items.fold<int>(0, (sum, i) => sum + i.kills);
+    final maxMatches =
+        items.fold<int>(0, (m, i) => i.matches > m ? i.matches : m);
+    final topPts = items.fold<num>(0, (m, i) => i.points > m ? i.points : m);
+    final hPad = PortalBreakpoints.horizontalPadding(context);
+
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: EdgeInsets.all(hPad),
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: _MiniMetricTile(
+                label: 'Teams',
+                value: '${items.length}',
+                color: AppColors.upcomingStatus,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _MiniMetricTile(
+                label: 'Matches',
+                value: '$maxMatches',
+                color: AppColors.draftStatus,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _MiniMetricTile(
+                label: 'Total Kills',
+                value: '$totalKills',
+                color: AppColors.error,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _MiniMetricTile(
+                label: 'Top Pts',
+                value: '$topPts',
+                color: AppColors.primary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
         if (hasPodium) ...[
           _buildPodiumRow(items.take(3).toList()),
           const SizedBox(height: AppSpacing.md),
@@ -336,7 +354,8 @@ class _LeaderboardPageState extends ConsumerState<LeaderboardPage> {
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppColors.cardBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -500,6 +519,52 @@ const TextStyle _headerStyle = TextStyle(
   fontWeight: FontWeight.bold,
   letterSpacing: 0.5,
 );
+
+class _MiniMetricTile extends StatelessWidget {
+  const _MiniMetricTile({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: AppTextStyles.bodySmall.copyWith(fontSize: 10),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _LegendRow extends StatelessWidget {
   const _LegendRow({
